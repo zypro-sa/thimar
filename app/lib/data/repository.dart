@@ -1,0 +1,161 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../core/format.dart';
+import 'models.dart';
+
+/// كل التعامل مع قاعدة البيانات في مكان واحد.
+/// الصلاحيات تُفرض في قاعدة البيانات (RLS)، فالمساهم لا يصله إلا ما يخصه.
+class Repository {
+  Repository(this._db);
+  final SupabaseClient _db;
+
+  String? get userId => _db.auth.currentUser?.id;
+
+  Future<Profile?> profile() async {
+    final id = userId;
+    if (id == null) return null;
+    final m = await _db.from('profiles').select().eq('id', id).maybeSingle();
+    return m == null ? null : Profile.fromMap(m);
+  }
+
+  // ---------- المساهمون ----------
+  Future<List<Investor>> investors() async {
+    final rows = await _db.from('investors').select().order('full_name');
+    return rows.map(Investor.fromMap).toList();
+  }
+
+  Future<Investor> investor(String id) async =>
+      Investor.fromMap(await _db.from('investors').select().eq('id', id).single());
+
+  /// سجل المساهم المرتبط بحساب المستخدم الحالي
+  Future<Investor?> myInvestor() async {
+    final id = userId;
+    if (id == null) return null;
+    final m = await _db.from('investors').select().eq('user_id', id).maybeSingle();
+    return m == null ? null : Investor.fromMap(m);
+  }
+
+  Future<String> saveInvestor({
+    String? id,
+    required String fullName,
+    String? phone,
+    String? email,
+    String? relation,
+    String? bankName,
+    String? iban,
+    String? notes,
+  }) async {
+    String? clean(String? v) => (v == null || v.trim().isEmpty) ? null : v.trim();
+    final data = {
+      'full_name': fullName.trim(),
+      'phone': clean(phone),
+      'email': clean(email)?.toLowerCase(),
+      'relation': clean(relation),
+      'bank_name': clean(bankName),
+      'iban': clean(iban)?.replaceAll(' ', '').toUpperCase(),
+      'notes': clean(notes),
+    };
+    if (id == null) {
+      final m = await _db.from('investors').insert(data).select('id').single();
+      return m['id'] as String;
+    }
+    await _db.from('investors').update(data).eq('id', id);
+    return id;
+  }
+
+  /// ينشئ حساب دخول للمساهم بكلمة مرور مؤقتة (عبر دالة على الخادم يستدعيها المالك فقط)
+  Future<void> createInvestorAccount({required String investorId, required String password}) async {
+    final res = await _db.functions.invoke(
+      'create-investor-account',
+      body: {'investor_id': investorId, 'password': password},
+    );
+    final data = res.data;
+    if (data is Map && data['error'] != null) {
+      throw Exception(data['error']);
+    }
+  }
+
+  // ---------- المساهمات ----------
+  Future<Map<String, double>> _paidMap() async {
+    final rows = await _db.from('contribution_balances').select('contribution_id, paid');
+    return {
+      for (final r in rows)
+        r['contribution_id'] as String: double.parse(r['paid'].toString()),
+    };
+  }
+
+  Future<List<Contribution>> contributions({String? investorId}) async {
+    var q = _db.from('contributions').select('*, investors(full_name)');
+    if (investorId != null) q = q.eq('investor_id', investorId);
+    final paidFuture = _paidMap();
+    final List<Map<String, dynamic>> rows = await q.order('maturity_date');
+    final paid = await paidFuture;
+    return rows.map((m) => Contribution.fromMap(m, paid: paid[m['id']] ?? 0)).toList();
+  }
+
+  Future<Contribution> contribution(String id) async {
+    final m = await _db.from('contributions').select('*, investors(full_name)').eq('id', id).single();
+    final b = await _db
+        .from('contribution_balances')
+        .select('paid')
+        .eq('contribution_id', id)
+        .maybeSingle();
+    return Contribution.fromMap(m, paid: b == null ? 0 : double.parse(b['paid'].toString()));
+  }
+
+  Future<String> addContribution({
+    required String investorId,
+    required double amount,
+    required DateTime startDate,
+    required double returnRate,
+    required int durationMonths,
+    String? notes,
+  }) async {
+    final m = await _db
+        .from('contributions')
+        .insert({
+          'investor_id': investorId,
+          'amount': amount,
+          'start_date': isoDate(startDate),
+          'return_rate': returnRate,
+          'duration_months': durationMonths,
+          'notes': (notes == null || notes.trim().isEmpty) ? null : notes.trim(),
+        })
+        .select('id')
+        .single();
+    return m['id'] as String;
+  }
+
+  Future<void> setContributionStatus(String id, String status) =>
+      _db.from('contributions').update({'status': status}).eq('id', id);
+
+  // ---------- الدفعات ----------
+  Future<List<Payment>> payments({String? contributionId, int? limit}) async {
+    var q = _db.from('payments').select('*, contributions(investors(full_name))');
+    if (contributionId != null) q = q.eq('contribution_id', contributionId);
+    var ordered = q.order('paid_on', ascending: false).order('created_at', ascending: false);
+    final rows = limit != null ? await ordered.limit(limit) : await ordered;
+    return rows.map(Payment.fromMap).toList();
+  }
+
+  Future<void> addPayment({
+    required String contributionId,
+    required double amount,
+    required DateTime paidOn,
+    required String kind,
+    required String method,
+    String? reference,
+    String? notes,
+  }) async {
+    String? clean(String? v) => (v == null || v.trim().isEmpty) ? null : v.trim();
+    await _db.from('payments').insert({
+      'contribution_id': contributionId,
+      'amount': amount,
+      'paid_on': isoDate(paidOn),
+      'kind': kind,
+      'method': method,
+      'reference': clean(reference),
+      'notes': clean(notes),
+    });
+  }
+}
