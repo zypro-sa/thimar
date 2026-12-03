@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:printing/printing.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -8,6 +9,7 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/common.dart';
+import 'reports_pdf.dart';
 
 const _monthNames = [
   'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
@@ -26,6 +28,44 @@ class ReportsScreen extends ConsumerStatefulWidget {
 
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   _Period _period = _Period.year;
+  bool _exporting = false;
+
+  DateTime? _periodFrom() {
+    final now = DateTime.now();
+    return switch (_period) {
+      _Period.month => DateTime(now.year, now.month, 1),
+      _Period.quarter => DateTime(now.year, now.month - 2, 1),
+      _Period.year => DateTime(now.year, 1, 1),
+      _Period.all => null,
+    };
+  }
+
+  Future<void> _exportPdf() async {
+    setState(() => _exporting = true);
+    try {
+      final repo = ref.read(repoProvider);
+      final results = await Future.wait<Object?>([
+        repo.contributions(),
+        repo.investors(),
+        repo.payments(),
+        repo.profile(),
+      ]);
+      final profile = results[3] as Profile?;
+      final bytes = await buildReportPdf(
+        contributions: results[0] as List<Contribution>,
+        investors: results[1] as List<Investor>,
+        payments: results[2] as List<Payment>,
+        periodLabel: _periodLabels[_period]!,
+        periodFrom: _periodFrom(),
+        preparedBy: profile?.fullName,
+      );
+      await Printing.sharePdf(bytes: bytes, filename: 'thimar-report-${isoDate(DateTime.now())}.pdf');
+    } catch (_) {
+      if (mounted) showMessage(context, 'تعذّر إنشاء ملف PDF', error: true);
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
 
   static const _periodLabels = {
     _Period.month: 'هذا الشهر',
@@ -48,7 +88,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
             children: [
-              const Text('التقارير', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+              Row(children: [
+                const Expanded(child: Text('التقارير', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
+                OutlinedButton.icon(
+                  onPressed: _exporting ? null : _exportPdf,
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
+                  icon: _exporting
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.picture_as_pdf_outlined, size: 20),
+                  label: const Text('تصدير PDF'),
+                ),
+              ]),
               const SizedBox(height: 14),
               _SummaryCard(live, investorCount: investors.length),
               const SizedBox(height: 22),
