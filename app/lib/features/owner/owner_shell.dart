@@ -5,8 +5,9 @@ import '../settings/settings_screen.dart';
 import 'investors_screen.dart';
 import 'owner_home_screen.dart';
 import 'payments_screen.dart';
+import 'reports_screen.dart';
 
-/// تبويبات المالك: الرئيسية، المساهمون، الدفعات، المزيد
+/// تبويبات المالك: الرئيسية، المساهمون، الدفعات، التقارير، المزيد
 class OwnerShell extends StatefulWidget {
   const OwnerShell({super.key});
 
@@ -26,6 +27,7 @@ class _OwnerShellState extends State<OwnerShell> {
           OwnerHomeScreen(),
           InvestorsScreen(),
           PaymentsScreen(),
+          ReportsScreen(),
           SettingsScreen(embedded: true),
         ],
       ),
@@ -44,6 +46,8 @@ class _OwnerShellState extends State<OwnerShell> {
           NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'المساهمون'),
           NavigationDestination(
               icon: Icon(Icons.payments_outlined), selectedIcon: Icon(Icons.payments), label: 'الدفعات'),
+          NavigationDestination(
+              icon: Icon(Icons.insert_chart_outlined), selectedIcon: Icon(Icons.insert_chart), label: 'التقارير'),
           NavigationDestination(icon: Icon(Icons.more_horiz), label: 'المزيد'),
         ],
       ),

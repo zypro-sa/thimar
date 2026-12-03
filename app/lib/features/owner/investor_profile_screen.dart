@@ -57,7 +57,7 @@ class InvestorProfileScreen extends ConsumerWidget {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(inv.fullName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                         Text(
-                          [if (inv.relation != null) inv.relation!, if (inv.phone != null) inv.phone!].join(' · '),
+                          inv.phone ?? inv.email ?? '',
                           style: TextStyle(fontSize: 12, color: p.muted),
                         ),
                       ]),

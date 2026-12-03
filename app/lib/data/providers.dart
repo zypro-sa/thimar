@@ -44,6 +44,9 @@ final paymentsProvider = FutureProvider.family<List<Payment>, String>(
 final recentPaymentsProvider =
     FutureProvider<List<Payment>>((ref) => ref.watch(repoProvider).payments(limit: 50));
 
+/// كل الدفعات (للتقارير)
+final allPaymentsProvider = FutureProvider<List<Payment>>((ref) => ref.watch(repoProvider).payments());
+
 /// يحدّث كل البيانات بعد أي إضافة أو تعديل
 void refreshAll(WidgetRef ref) {
   ref.invalidate(investorsProvider);
@@ -54,4 +57,5 @@ void refreshAll(WidgetRef ref) {
   ref.invalidate(contributionProvider);
   ref.invalidate(paymentsProvider);
   ref.invalidate(recentPaymentsProvider);
+  ref.invalidate(allPaymentsProvider);
 }
