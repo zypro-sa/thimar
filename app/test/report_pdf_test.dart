@@ -40,12 +40,23 @@ void main() {
       investors: investors,
       payments: payments,
       periodLabel: 'هذه السنة',
-      periodFrom: DateTime(now.year, 1, 1),
+      started: [contributions[2]],
       preparedBy: 'المالك',
     );
     expect(bytes.length, greaterThan(1000));
     final out = File('build/report_sample.pdf');
     await out.create(recursive: true);
     await out.writeAsBytes(bytes);
+
+    // كشف حساب مساهم واحد لفترة محددة
+    final statement = await buildReportPdf(
+      contributions: contributions.where((x) => x.investorId == 'a').toList(),
+      investors: [investors[0]],
+      payments: payments.where((x) => x.contributionId == '1').toList(),
+      periodLabel: 'من 01/01/${now.year} إلى ${now.day}/${now.month}/${now.year}',
+      investor: investors[0],
+    );
+    expect(statement.length, greaterThan(1000));
+    await File('build/statement_sample.pdf').writeAsBytes(statement);
   });
 }
