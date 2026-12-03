@@ -67,10 +67,7 @@ class SettingsScreen extends ConsumerWidget {
             ListTile(
               leading: Icon(Icons.logout, color: p.dangerFg),
               title: Text('تسجيل الخروج', style: TextStyle(color: p.dangerFg)),
-              onTap: () async {
-                refreshAll(ref);
-                await Supabase.instance.client.auth.signOut();
-              },
+              onTap: () => Supabase.instance.client.auth.signOut(),
             ),
           ]),
         ),

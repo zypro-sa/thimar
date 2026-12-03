@@ -11,41 +11,72 @@ final authStateProvider = StreamProvider<AuthState>(
   (ref) => Supabase.instance.client.auth.onAuthStateChange,
 );
 
-final profileProvider = FutureProvider<Profile?>((ref) {
+/// معرّف المستخدم الحالي. كل البيانات تعتمد عليه، فتُمسح وتُعاد قراءتها
+/// تلقائياً عند تسجيل الخروج أو الدخول بحساب آخر (فلا تظهر بيانات مستخدم سابق).
+final sessionUserProvider = Provider<String?>((ref) {
   ref.watch(authStateProvider);
+  return Supabase.instance.client.auth.currentUser?.id;
+});
+
+final profileProvider = FutureProvider<Profile?>((ref) {
+  ref.watch(sessionUserProvider);
   return ref.watch(repoProvider).profile();
 });
 
-final investorsProvider = FutureProvider<List<Investor>>((ref) => ref.watch(repoProvider).investors());
+final investorsProvider = FutureProvider<List<Investor>>((ref) {
+  ref.watch(sessionUserProvider);
+  return ref.watch(repoProvider).investors();
+});
 
 final investorProvider =
-    FutureProvider.family<Investor, String>((ref, id) => ref.watch(repoProvider).investor(id));
+    FutureProvider.family<Investor, String>((ref, id) {
+  ref.watch(sessionUserProvider);
+  return ref.watch(repoProvider).investor(id);
+});
 
 final myInvestorProvider = FutureProvider<Investor?>((ref) {
-  ref.watch(authStateProvider);
+  ref.watch(sessionUserProvider);
   return ref.watch(repoProvider).myInvestor();
 });
 
 /// كل المساهمات (للمالك)، أو مساهمات المستخدم الحالي فقط (للمساهم، بحكم الصلاحيات)
 final contributionsProvider =
-    FutureProvider<List<Contribution>>((ref) => ref.watch(repoProvider).contributions());
+    FutureProvider<List<Contribution>>((ref) {
+  ref.watch(sessionUserProvider);
+  return ref.watch(repoProvider).contributions();
+});
 
 final investorContributionsProvider = FutureProvider.family<List<Contribution>, String>(
-  (ref, investorId) => ref.watch(repoProvider).contributions(investorId: investorId),
+  (ref, investorId) {
+    ref.watch(sessionUserProvider);
+    return ref.watch(repoProvider).contributions(investorId: investorId);
+  },
 );
 
 final contributionProvider =
-    FutureProvider.family<Contribution, String>((ref, id) => ref.watch(repoProvider).contribution(id));
+    FutureProvider.family<Contribution, String>((ref, id) {
+  ref.watch(sessionUserProvider);
+  return ref.watch(repoProvider).contribution(id);
+});
 
 final paymentsProvider = FutureProvider.family<List<Payment>, String>(
-  (ref, contributionId) => ref.watch(repoProvider).payments(contributionId: contributionId),
+  (ref, contributionId) {
+    ref.watch(sessionUserProvider);
+    return ref.watch(repoProvider).payments(contributionId: contributionId);
+  },
 );
 
 final recentPaymentsProvider =
-    FutureProvider<List<Payment>>((ref) => ref.watch(repoProvider).payments(limit: 50));
+    FutureProvider<List<Payment>>((ref) {
+  ref.watch(sessionUserProvider);
+  return ref.watch(repoProvider).payments(limit: 50);
+});
 
 /// كل الدفعات (للتقارير)
-final allPaymentsProvider = FutureProvider<List<Payment>>((ref) => ref.watch(repoProvider).payments());
+final allPaymentsProvider = FutureProvider<List<Payment>>((ref) {
+  ref.watch(sessionUserProvider);
+  return ref.watch(repoProvider).payments();
+});
 
 /// يحدّث كل البيانات بعد أي إضافة أو تعديل
 void refreshAll(WidgetRef ref) {

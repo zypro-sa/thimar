@@ -109,7 +109,7 @@ extension PaletteX on BuildContext {
   AppPalette get palette => Theme.of(this).extension<AppPalette>()!;
 }
 
-ThemeData buildTheme(Brightness brightness) {
+ThemeData buildTheme(Brightness brightness, {bool googleFonts = true}) {
   final p = brightness == Brightness.dark ? AppPalette.dark : AppPalette.light;
   final base = ThemeData(
     useMaterial3: true,
@@ -127,7 +127,7 @@ ThemeData buildTheme(Brightness brightness) {
     scaffoldBackgroundColor: p.bg,
     extensions: [p],
   );
-  final text = GoogleFonts.ibmPlexSansArabicTextTheme(base.textTheme)
+  final text = (googleFonts ? GoogleFonts.ibmPlexSansArabicTextTheme(base.textTheme) : base.textTheme)
       .apply(bodyColor: p.text, displayColor: p.text);
 
   OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
