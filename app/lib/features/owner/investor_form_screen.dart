@@ -21,7 +21,6 @@ class _InvestorFormScreenState extends ConsumerState<InvestorFormScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _email = TextEditingController();
-  final _relation = TextEditingController();
   final _bank = TextEditingController();
   final _iban = TextEditingController();
   final _notes = TextEditingController();
@@ -32,7 +31,7 @@ class _InvestorFormScreenState extends ConsumerState<InvestorFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _email, _relation, _bank, _iban, _notes]) {
+    for (final c in [_name, _phone, _email, _bank, _iban, _notes]) {
       c.dispose();
     }
     super.dispose();
@@ -44,7 +43,6 @@ class _InvestorFormScreenState extends ConsumerState<InvestorFormScreen> {
     _name.text = i.fullName;
     _phone.text = i.phone ?? '';
     _email.text = i.email ?? '';
-    _relation.text = i.relation ?? '';
     _bank.text = i.bankName ?? '';
     _iban.text = i.iban ?? '';
     _notes.text = i.notes ?? '';
@@ -59,7 +57,6 @@ class _InvestorFormScreenState extends ConsumerState<InvestorFormScreen> {
             fullName: _name.text,
             phone: _phone.text,
             email: _email.text,
-            relation: _relation.text,
             bankName: _bank.text,
             iban: _iban.text,
             notes: _notes.text,
@@ -121,7 +118,6 @@ class _InvestorFormScreenState extends ConsumerState<InvestorFormScreen> {
                   const SizedBox(height: 12),
                   field(_name, 'الاسم الكامل',
                       validator: (v) => (v == null || v.trim().isEmpty) ? 'الاسم مطلوب' : null),
-                  field(_relation, 'صلة القرابة أو المعرفة', hint: 'مثال: ابن العم، صديق'),
                   field(_phone, 'رقم الجوال', type: TextInputType.phone, ltr: true, hint: '05xxxxxxxx'),
                   field(_email, 'البريد الإلكتروني', type: TextInputType.emailAddress, ltr: true,
                       hint: 'يُستخدم لدخول المساهم إلى التطبيق',
