@@ -19,7 +19,7 @@
 ## نسخة الويب
 
 تُنشر تلقائياً على GitHub Pages مع كل دمج في `main`:
-**https://zypro-sa.github.io/thimar/**
+**https://thimar.zypro.sa**
 
 على الآيفون: افتح الرابط في Safari ← زر المشاركة ← **إضافة إلى الشاشة الرئيسية**.
 
