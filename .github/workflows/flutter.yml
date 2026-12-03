@@ -30,6 +30,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: report-sample
-          path: app/build/report_sample.pdf
+          path: |
+            app/build/report_sample.pdf
+            app/build/statement_sample.pdf
           retention-days: 3
           if-no-files-found: ignore

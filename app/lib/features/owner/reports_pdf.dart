@@ -25,13 +25,16 @@ const _monthNames = [
   'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
 ];
 
-/// يبني تقرير المساهمات بصيغة PDF (A4، عربي من اليمين لليسار)
+/// يبني تقرير المساهمات بصيغة PDF (A4، عربي من اليمين لليسار).
+/// القوائم تصل مُرشّحة مسبقاً (حسب المساهم والفترة).
+/// إذا حُدّد [investor] يصبح التقرير كشف حساب لذلك المساهم.
 Future<Uint8List> buildReportPdf({
   required List<Contribution> contributions,
   required List<Investor> investors,
   required List<Payment> payments,
   required String periodLabel,
-  required DateTime? periodFrom,
+  List<Contribution> started = const [],
+  Investor? investor,
   String? preparedBy,
 }) async {
   final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf'));
@@ -201,8 +204,8 @@ Future<Uint8List> buildReportPdf({
   }
 
   // ---------- الدفعات ----------
-  final periodPayments =
-      periodFrom == null ? payments : payments.where((x) => !x.paidOn.isBefore(periodFrom)).toList();
+  final periodPayments = List.of(payments)..sort((a, b) => a.paidOn.compareTo(b.paidOn));
+  final title = investor == null ? 'تقرير المساهمات' : 'كشف حساب مساهم';
   final paymentRows = Payment.kinds.entries.map((e) {
     final items = periodPayments.where((x) => x.kind == e.key).toList();
     return [e.value, '${items.length}', money(items.fold<double>(0, (s, x) => s + x.amount))];
@@ -245,7 +248,8 @@ Future<Uint8List> buildReportPdf({
               margin: const pw.EdgeInsets.only(bottom: 6),
               decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _line))),
               child: pw.Row(children: [
-                pw.Text('تقرير المساهمات · ثمار', style: st(9, b: true, color: _navy)),
+                pw.Text(investor == null ? '$title · ثمار' : '$title · ${investor.fullName}',
+                    style: st(9, b: true, color: _navy)),
                 pw.Spacer(),
                 pw.Text(date(now), style: st(8, color: _muted)),
               ]),
@@ -268,8 +272,9 @@ Future<Uint8List> buildReportPdf({
             child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
               pw.Text('مؤسسة أفنار للعقارات والمقاولات', style: st(9, color: _muted)),
               pw.SizedBox(height: 2),
-              pw.Text('تقرير المساهمات', style: st(22, b: true, color: _navy)),
-              pw.Text('ثمار · برنامج المساهمين', style: st(9.5, color: _orangeText)),
+              pw.Text(title, style: st(22, b: true, color: _navy)),
+              pw.Text(investor == null ? 'ثمار · برنامج المساهمين' : investor.fullName,
+                  style: st(investor == null ? 9.5 : 12, b: investor != null, color: _orangeText)),
             ]),
           ),
           pw.Container(
@@ -279,7 +284,7 @@ Future<Uint8List> buildReportPdf({
               pw.Text('تاريخ التقرير', style: st(7.5, color: _muted)),
               pw.Text(date(now), style: st(10, b: true)),
               pw.SizedBox(height: 4),
-              pw.Text('فترة الدفعات', style: st(7.5, color: _muted)),
+              pw.Text('الفترة', style: st(7.5, color: _muted)),
               pw.Text(periodLabel, style: st(10, b: true)),
             ]),
           ),
@@ -319,17 +324,37 @@ Future<Uint8List> buildReportPdf({
           ),
         ]),
 
+        if (investor != null) ...[
+          sectionTitle('بيانات المساهم'),
+          table(
+            headers: ['البيان', 'القيمة'],
+            flex: [2, 3],
+            rows: [
+              ['الاسم', investor.fullName],
+              if (investor.phone != null) ['الجوال', investor.phone!],
+              if (investor.email != null) ['البريد', investor.email!],
+              if (investor.bankName != null) ['البنك', investor.bankName!],
+              if (investor.iban != null) ['الآيبان', investor.iban!],
+            ],
+          ),
+        ],
+
         // الملخص
-        sectionTitle('الملخص العام'),
+        sectionTitle('الملخص'),
         table(
           headers: ['البند', 'القيمة'],
           flex: [3, 2],
           rows: [
-            ['عدد المساهمين', '${investors.length}'],
+            if (investor == null) ['عدد المساهمين', '${investors.length}'],
+            if (started.isNotEmpty)
+              [
+                'مساهمات جديدة في الفترة (${started.length})',
+                '${money(started.fold<double>(0, (s, c) => s + c.amount))} ر.س',
+              ],
             ['المساهمات القائمة', '${open.length}'],
             ['المساهمات المكتملة', '${live.length - open.length}'],
             ['الإجمالي المستحق (رأس المال + العوائد)', '${money(t.totalDue)} ر.س'],
-            ['متوسط نسبة العائد (مرجّح بالمبلغ)', '${weightedRate.toStringAsFixed(1)}%'],
+            ['متوسط العائد السنوي (مرجّح بالمبلغ)', '${weightedRate.toStringAsFixed(1)}%'],
             ['المتأخرات (${overdue.length})', '${money(sumRemaining(overdue))} ر.س'],
           ],
         ),
@@ -347,39 +372,87 @@ Future<Uint8List> buildReportPdf({
           footer: ['المجموع', '${periodPayments.length}', money(paymentsTotal)],
         ),
 
+        if (investor == null) ...[
         // المساهمون
-        sectionTitle('تفصيل المساهمين', 'مرتب حسب المبلغ المتبقي'),
-        if (investorRows.isEmpty)
-          pw.Text('لا توجد بيانات', style: st(9, color: _muted))
-        else
-          table(
-            headers: ['المساهم', 'المساهمة', 'المستحق', 'حصل', 'متبقي', 'أقرب استحقاق'],
-            flex: [4, 3, 3, 3, 3, 3],
-            colors: [null, null, null, _green, _orangeText, null],
-            rows: [
-              for (final r in investorRows)
-                [
-                  r.$1.fullName,
-                  money(r.$2.amount),
-                  money(r.$2.totalDue),
-                  money(r.$2.paid),
-                  money(r.$2.remaining),
-                  r.$3 == null ? '—' : date(r.$3!),
-                ],
-            ],
-            footer: [
-              'الإجمالي',
-              money(investorRows.fold<double>(0, (s, r) => s + r.$2.amount)),
-              money(investorRows.fold<double>(0, (s, r) => s + r.$2.totalDue)),
-              money(investorRows.fold<double>(0, (s, r) => s + r.$2.paid)),
-              money(investorRows.fold<double>(0, (s, r) => s + r.$2.remaining)),
-              '',
-            ],
-          ),
+          sectionTitle('تفصيل المساهمين', 'مرتب حسب المبلغ المتبقي'),
+          if (investorRows.isEmpty)
+            pw.Text('لا توجد بيانات', style: st(9, color: _muted))
+          else
+            table(
+              headers: ['المساهم', 'المساهمة', 'المستحق', 'حصل', 'متبقي', 'أقرب استحقاق'],
+              flex: [4, 3, 3, 3, 3, 3],
+              colors: [null, null, null, _green, _orangeText, null],
+              rows: [
+                for (final r in investorRows)
+                  [
+                    r.$1.fullName,
+                    money(r.$2.amount),
+                    money(r.$2.totalDue),
+                    money(r.$2.paid),
+                    money(r.$2.remaining),
+                    r.$3 == null ? '—' : date(r.$3!),
+                  ],
+              ],
+              footer: [
+                'الإجمالي',
+                money(investorRows.fold<double>(0, (s, r) => s + r.$2.amount)),
+                money(investorRows.fold<double>(0, (s, r) => s + r.$2.totalDue)),
+                money(investorRows.fold<double>(0, (s, r) => s + r.$2.paid)),
+                money(investorRows.fold<double>(0, (s, r) => s + r.$2.remaining)),
+                '',
+              ],
+            ),
+        ] else ...[
+          sectionTitle('المساهمات', '${live.length}'),
+          if (live.isEmpty)
+            pw.Text('لا توجد مساهمات', style: st(9, color: _muted))
+          else
+            table(
+              headers: ['التاريخ', 'المبلغ', 'العائد السنوي', 'المدة', 'الاستحقاق', 'المستحق', 'حصل', 'متبقي'],
+              flex: [3, 3, 2, 2, 3, 3, 3, 3],
+              colors: [null, null, null, null, null, null, _green, _orangeText],
+              rows: [
+                for (final c in (List.of(live)..sort((a, b) => a.startDate.compareTo(b.startDate))))
+                  [
+                    date(c.startDate),
+                    money(c.amount),
+                    '${money(c.returnRate)}%',
+                    months(c.durationMonths),
+                    date(c.maturityDate),
+                    money(c.totalDue),
+                    money(c.paid),
+                    money(c.remaining),
+                  ],
+              ],
+              footer: [
+                'الإجمالي',
+                money(t.amount),
+                '',
+                '',
+                '',
+                money(t.totalDue),
+                money(t.paid),
+                money(t.remaining),
+              ],
+            ),
+          sectionTitle('سجل الدفعات', periodLabel),
+          if (periodPayments.isEmpty)
+            pw.Text('لا توجد دفعات في هذه الفترة', style: st(9, color: _muted))
+          else
+            table(
+              headers: ['التاريخ', 'النوع', 'الطريقة', 'المرجع', 'المبلغ (ر.س)'],
+              flex: [3, 3, 3, 4, 3],
+              rows: [
+                for (final x in periodPayments)
+                  [date(x.paidOn), x.kindLabel, x.methodLabel, x.reference ?? '—', money(x.amount)],
+              ],
+              footer: ['المجموع', '', '', '', money(paymentsTotal)],
+            ),
+        ],
 
         pw.SizedBox(height: 18),
         pw.Text(
-          'المبالغ بالريال السعودي. العائد محسوب على كامل مدة كل مساهمة. '
+          'المبالغ بالريال السعودي. نسبة العائد سنوية، والعائد محسوب حسب مدة كل مساهمة. '
           'لا تشمل الإجماليات المساهمات الملغاة.${preparedBy == null ? '' : ' أعدّه: $preparedBy.'}',
           style: st(7.5, color: _muted),
         ),

@@ -81,8 +81,9 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       }
       refreshAll(ref);
       if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context);
-      showMessage(context, 'تم تسجيل الدفعة');
+      messenger.showSnackBar(const SnackBar(content: Text('تم تسجيل الدفعة')));
     } catch (_) {
       if (mounted) showMessage(context, 'تعذّر تسجيل الدفعة', error: true);
     } finally {
@@ -154,6 +155,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
               Expanded(
                 child: DropdownButtonFormField<String>(
                   initialValue: _method,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'الطريقة'),
                   items: [
                     for (final e in Payment.methods.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),

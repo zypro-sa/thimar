@@ -142,21 +142,17 @@ class _ContributionCard extends StatelessWidget {
           StatusChip.forContribution(context, c),
         ]),
         const SizedBox(height: 12),
-        GridView.count(
-          crossAxisCount: 3,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          childAspectRatio: 2.2,
-          mainAxisSpacing: 6,
-          children: [
-            Figure('مبلغ المساهمة', money(c.amount), size: 13),
-            Figure('تاريخ المساهمة', date(c.startDate), size: 13),
-            Figure('نسبة العائد', '${money(c.returnRate)}%', size: 13),
-            Figure('مدة المساهمة', months(c.durationMonths), size: 13),
-            Figure('تاريخ الاستحقاق', date(c.maturityDate), size: 13),
-            Figure('الإجمالي المستحق', money(c.totalDue), size: 13),
-          ],
-        ),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Figure('مبلغ المساهمة', money(c.amount), size: 13)),
+          Expanded(child: Figure('تاريخ المساهمة', date(c.startDate), size: 13)),
+          Expanded(child: Figure('العائد السنوي', '${money(c.returnRate)}%', size: 13)),
+        ]),
+        const SizedBox(height: 10),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Figure('مدة المساهمة', months(c.durationMonths), size: 13)),
+          Expanded(child: Figure('تاريخ الاستحقاق', date(c.maturityDate), size: 13)),
+          Expanded(child: Figure('الإجمالي المستحق', money(c.totalDue), size: 13)),
+        ]),
         const SizedBox(height: 8),
         Row(children: [
           Text('حصل ${money(c.paid)}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.success)),

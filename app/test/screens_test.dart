@@ -1,0 +1,159 @@
+// يفتح كل شاشة ببيانات تجريبية على مقاس جوال، بالوضعين النهاري والليلي،
+// للتأكد من عدم وجود أخطاء عرض (تجاوز المساحة، استثناءات) قبل النشر.
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:thimar/core/theme.dart';
+import 'package:thimar/data/models.dart';
+import 'package:thimar/data/providers.dart';
+import 'package:thimar/features/contribution/contribution_detail_screen.dart';
+import 'package:thimar/features/investor/portfolio_screen.dart';
+import 'package:thimar/features/owner/contribution_form_screen.dart';
+import 'package:thimar/features/owner/investor_form_screen.dart';
+import 'package:thimar/features/owner/investor_profile_screen.dart';
+import 'package:thimar/features/owner/investors_screen.dart';
+import 'package:thimar/features/owner/owner_home_screen.dart';
+import 'package:thimar/features/owner/payments_screen.dart';
+import 'package:thimar/features/owner/reports_screen.dart';
+
+final _now = DateTime.now();
+
+Contribution _c(String id, String inv, String name, double amount, int months, DateTime start, double paid,
+    {String status = 'active'}) {
+  final ret = amount * 12 / 100 * months / 12;
+  return Contribution(
+    id: id, investorId: inv, investorName: name, amount: amount, startDate: start, returnRate: 12,
+    durationMonths: months, maturityDate: DateTime(start.year, start.month + months, start.day),
+    returnAmount: ret, totalDue: amount + ret, status: status, paid: paid,
+    notes: id == '1' ? 'ملاحظة تجريبية طويلة قليلاً للتأكد من التفاف النص داخل الصف' : null,
+  );
+}
+
+final _investors = [
+  Investor(id: 'a', fullName: 'محمد عبدالله الأحمد', phone: '0500000000', email: 'a@example.com',
+      userId: 'u1', bankName: 'البنك الأهلي', iban: 'SA0000000000000000000000'),
+  Investor(id: 'b', fullName: 'عبدالرحمن سالم', email: 'b@example.com'),
+  Investor(id: 'c', fullName: 'فهد ناصر'),
+];
+
+final _contributions = [
+  _c('1', 'a', 'محمد عبدالله الأحمد', 100000, 12, DateTime(_now.year - 1, _now.month, _now.day + 6), 28000),
+  _c('2', 'b', 'عبدالرحمن سالم', 1250000, 18, DateTime(_now.year - 1, _now.month - 5, 10), 112000),
+  _c('3', 'c', 'فهد ناصر', 200000, 24, DateTime(_now.year, _now.month - 6, 15), 24000),
+  _c('4', 'a', 'محمد عبدالله الأحمد', 50000, 6, DateTime(_now.year - 1, 1, 1), 53000),
+  _c('5', 'b', 'عبدالرحمن سالم', 75000, 12, DateTime(_now.year - 1, _now.month - 2, 1), 0),
+];
+
+final _payments = [
+  Payment(id: 'p1', contributionId: '1', amount: 7000, paidOn: _now, kind: 'return', method: 'bank_transfer',
+      investorName: 'محمد عبدالله الأحمد'),
+  Payment(id: 'p2', contributionId: '1', amount: 21000, paidOn: _now, kind: 'partial', method: 'cash',
+      investorName: 'محمد عبدالله الأحمد'),
+  Payment(id: 'p3', contributionId: '2', amount: -500, paidOn: _now, kind: 'reversal', method: 'other',
+      investorName: 'عبدالرحمن سالم'),
+];
+
+List<Override> _overrides({bool owner = true}) => [
+      profileProvider.overrideWith((ref) async => Profile(id: 'u0', role: owner ? 'owner' : 'investor', fullName: 'المالك')),
+      investorsProvider.overrideWith((ref) async => _investors),
+      investorProvider.overrideWith((ref, id) async => _investors.firstWhere((i) => i.id == id)),
+      myInvestorProvider.overrideWith((ref) async => _investors.first),
+      contributionsProvider.overrideWith((ref) async => owner ? _contributions : _contributions.where((c) => c.investorId == 'a').toList()),
+      investorContributionsProvider.overrideWith((ref, id) async => _contributions.where((c) => c.investorId == id).toList()),
+      contributionProvider.overrideWith((ref, id) async => _contributions.firstWhere((c) => c.id == id)),
+      paymentsProvider.overrideWith((ref, id) async => _payments.where((p) => p.contributionId == id).toList()),
+      recentPaymentsProvider.overrideWith((ref) async => _payments),
+      allPaymentsProvider.overrideWith((ref) async => _payments),
+    ];
+
+Future<void> _pump(WidgetTester tester, Widget screen, {bool dark = false, bool owner = true}) async {
+  tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(ProviderScope(
+    overrides: _overrides(owner: owner),
+    child: MaterialApp(
+      theme: buildTheme(Brightness.light, googleFonts: false),
+      darkTheme: buildTheme(Brightness.dark, googleFonts: false),
+      themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: Scaffold(body: screen),
+    ),
+  ));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  final screens = <String, (Widget, bool)>{
+    'الرئيسية (المالك)': (const OwnerHomeScreen(), true),
+    'المساهمون': (const InvestorsScreen(), true),
+    'الدفعات': (const PaymentsScreen(), true),
+    'التقارير': (const ReportsScreen(), true),
+    'ملف المساهم': (const InvestorProfileScreen(investorId: 'a'), true),
+    'ملف مساهم بلا حساب': (const InvestorProfileScreen(investorId: 'b'), true),
+    'تفاصيل المساهمة': (const ContributionDetailScreen(contributionId: '1'), true),
+    'مساهمة مكتملة': (const ContributionDetailScreen(contributionId: '4'), true),
+    'مساهمة جديدة': (const ContributionFormScreen(investorId: 'a'), true),
+    'مساهم جديد': (const InvestorFormScreen(), true),
+    'تعديل مساهم': (const InvestorFormScreen(investorId: 'a'), true),
+    'محفظتي (المساهم)': (const PortfolioScreen(), false),
+    'تفاصيل المساهمة (المساهم)': (const ContributionDetailScreen(contributionId: '1'), false),
+  };
+
+  for (final dark in [false, true]) {
+    for (final e in screens.entries) {
+      testWidgets('${e.key} · ${dark ? 'ليلي' : 'نهاري'}', (tester) async {
+        await _pump(tester, e.value.$1, dark: dark, owner: e.value.$2);
+        expect(tester.takeException(), isNull);
+        // التمرير لآخر الصفحة لكشف أي خطأ في الأجزاء السفلية
+        final scrollables = find.byType(Scrollable);
+        if (scrollables.evaluate().isNotEmpty) {
+          await tester.drag(scrollables.first, const Offset(0, -3000));
+          await tester.pumpAndSettle();
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('نافذة تسجيل دفعة تفتح وتتحقق من المبلغ', (tester) async {
+    await _pump(tester, const ContributionDetailScreen(contributionId: '1'));
+    await tester.tap(find.text('تسجيل دفعة'));
+    await tester.pumpAndSettle();
+    expect(find.text('حفظ الدفعة'), findsOneWidget);
+    await tester.tap(find.text('سداد نهائي'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('حفظ الدفعة'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('مساهمة جديدة: الحساب التلقائي بالنسبة السنوية', (tester) async {
+    await _pump(tester, const ContributionFormScreen(investorId: 'a'));
+    await tester.enterText(find.widgetWithText(TextFormField, 'مبلغ المساهمة (ر.س)'), '100000');
+    await tester.enterText(find.widgetWithText(TextFormField, 'العائد السنوي %'), '12');
+    await tester.tap(find.text('18 شهراً'));
+    await tester.pumpAndSettle();
+    expect(find.text('18,000 ر.س'), findsOneWidget);
+    expect(find.text('118,000 ر.س'), findsOneWidget);
+  });
+
+  testWidgets('التقارير: اختيار مساهم يحوّلها إلى كشف حساب', (tester) async {
+    await _pump(tester, const ReportsScreen());
+    await tester.tap(find.byType(DropdownButtonFormField<String?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('فهد ناصر').last);
+    await tester.pumpAndSettle();
+    expect(find.text('كشف حساب'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

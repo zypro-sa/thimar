@@ -9,6 +9,7 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/common.dart';
+import 'owner_home_screen.dart';
 import 'reports_pdf.dart';
 
 const _monthNames = [
@@ -16,9 +17,9 @@ const _monthNames = [
   'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
 ];
 
-enum _Period { month, quarter, year, all }
+enum _Period { all, month, quarter, year, custom }
 
-/// التقارير: ملخص عام، جدول الاستحقاقات، المساهمون، والدفعات حسب الفترة
+/// التقارير: عام لكل المساهمين أو خاص بمساهم، لكل الفترات أو لفترة محددة.
 class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({super.key});
 
@@ -27,17 +28,80 @@ class ReportsScreen extends ConsumerStatefulWidget {
 }
 
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
-  _Period _period = _Period.year;
+  _Period _period = _Period.all;
+  DateTimeRange? _range;
+  String? _investorId;
   bool _exporting = false;
 
-  DateTime? _periodFrom() {
+  static const _periodLabels = {
+    _Period.all: 'كل الفترات',
+    _Period.month: 'هذا الشهر',
+    _Period.quarter: 'آخر 3 أشهر',
+    _Period.year: 'هذه السنة',
+    _Period.custom: 'فترة محددة',
+  };
+
+  /// بداية ونهاية الفترة (null = بلا حد)
+  (DateTime?, DateTime?) _bounds() {
     final now = DateTime.now();
     return switch (_period) {
-      _Period.month => DateTime(now.year, now.month, 1),
-      _Period.quarter => DateTime(now.year, now.month - 2, 1),
-      _Period.year => DateTime(now.year, 1, 1),
-      _Period.all => null,
+      _Period.all => (null, null),
+      _Period.month => (DateTime(now.year, now.month, 1), null),
+      _Period.quarter => (DateTime(now.year, now.month - 2, 1), null),
+      _Period.year => (DateTime(now.year, 1, 1), null),
+      _Period.custom => (_range?.start, _range?.end),
     };
+  }
+
+  String _periodText() {
+    if (_period == _Period.custom && _range != null) {
+      return 'من ${date(_range!.start)} إلى ${date(_range!.end)}';
+    }
+    return _periodLabels[_period]!;
+  }
+
+  bool _inRange(DateTime d) {
+    final (from, to) = _bounds();
+    if (from != null && d.isBefore(from)) return false;
+    if (to != null && d.isAfter(to)) return false;
+    return true;
+  }
+
+  Future<void> _pickRange() async {
+    final now = DateTime.now();
+    final r = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2015),
+      lastDate: DateTime(now.year + 10),
+      initialDateRange: _range ?? DateTimeRange(start: DateTime(now.year, now.month, 1), end: now),
+      helpText: 'اختر الفترة',
+      saveText: 'تم',
+    );
+    if (r != null) {
+      setState(() {
+        _range = r;
+        _period = _Period.custom;
+      });
+    }
+  }
+
+  /// يطبّق المرشحات على البيانات
+  _Filtered _filter(List<Contribution> all, List<Investor> investors, List<Payment> payments) {
+    final investor = _investorId == null ? null : investors.where((i) => i.id == _investorId).firstOrNull;
+    final scoped = investor == null ? all : all.where((c) => c.investorId == investor.id).toList();
+    final ids = scoped.map((c) => c.id).toSet();
+    final live = scoped.where((c) => c.status != 'cancelled').toList();
+    final pays = payments.where((x) => ids.contains(x.contributionId) && _inRange(x.paidOn)).toList();
+    final (from, to) = _bounds();
+    final started =
+        (from == null && to == null) ? <Contribution>[] : live.where((c) => _inRange(c.startDate)).toList();
+    return _Filtered(
+      investor: investor,
+      investors: investor == null ? investors : [investor],
+      live: live,
+      payments: pays,
+      started: started,
+    );
   }
 
   Future<void> _exportPdf() async {
@@ -50,16 +114,22 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         repo.payments(),
         repo.profile(),
       ]);
-      final profile = results[3] as Profile?;
-      final bytes = await buildReportPdf(
-        contributions: results[0] as List<Contribution>,
-        investors: results[1] as List<Investor>,
-        payments: results[2] as List<Payment>,
-        periodLabel: _periodLabels[_period]!,
-        periodFrom: _periodFrom(),
-        preparedBy: profile?.fullName,
+      final f = _filter(
+        results[0] as List<Contribution>,
+        results[1] as List<Investor>,
+        results[2] as List<Payment>,
       );
-      await Printing.sharePdf(bytes: bytes, filename: 'thimar-report-${isoDate(DateTime.now())}.pdf');
+      final bytes = await buildReportPdf(
+        contributions: f.live,
+        investors: f.investors,
+        payments: f.payments,
+        started: f.started,
+        periodLabel: _periodText(),
+        investor: f.investor,
+        preparedBy: (results[3] as Profile?)?.fullName,
+      );
+      final who = f.investor == null ? 'report' : 'statement';
+      await Printing.sharePdf(bytes: bytes, filename: 'thimar-$who-${isoDate(DateTime.now())}.pdf');
     } catch (_) {
       if (mounted) showMessage(context, 'تعذّر إنشاء ملف PDF', error: true);
     } finally {
@@ -67,15 +137,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     }
   }
 
-  static const _periodLabels = {
-    _Period.month: 'هذا الشهر',
-    _Period.quarter: 'آخر 3 أشهر',
-    _Period.year: 'هذه السنة',
-    _Period.all: 'الكل',
-  };
-
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final contributions = ref.watch(contributionsProvider);
     final investors = ref.watch(investorsProvider).valueOrNull ?? const <Investor>[];
     final payments = ref.watch(allPaymentsProvider).valueOrNull ?? const <Payment>[];
@@ -84,7 +148,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       child: RefreshIndicator(
         onRefresh: () async => refreshAll(ref),
         child: asyncView(contributions, (all) {
-          final live = all.where((c) => c.status != 'cancelled').toList();
+          final f = _filter(all, investors, payments);
+          final scoped = f.investor != null;
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
             children: [
@@ -100,26 +165,107 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 ),
               ]),
               const SizedBox(height: 14),
-              _SummaryCard(live, investorCount: investors.length),
+
+              // المرشحات
+              Panel(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('إعداد التقرير', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.primary)),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String?>(
+                    key: ValueKey('rep-inv-${investors.length}-$_investorId'),
+                    initialValue: investors.any((i) => i.id == _investorId) ? _investorId : null,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'المساهم'),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('كل المساهمين')),
+                      for (final i in investors) DropdownMenuItem<String?>(value: i.id, child: Text(i.fullName)),
+                    ],
+                    onChanged: (v) => setState(() => _investorId = v),
+                  ),
+                  const SizedBox(height: 12),
+                  Text('الفترة', style: TextStyle(fontSize: 13, color: p.neutralFg)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final x in _Period.values)
+                      _chip(
+                        x == _Period.custom && _range != null ? _periodText() : _periodLabels[x]!,
+                        _period == x,
+                        () => x == _Period.custom ? _pickRange() : setState(() => _period = x),
+                      ),
+                  ]),
+                  if (_period == _Period.custom && _range == null) ...[
+                    const SizedBox(height: 8),
+                    Text('اختر تاريخ البداية والنهاية', style: TextStyle(fontSize: 12, color: p.warnFg)),
+                  ],
+                  const SizedBox(height: 10),
+                  Text(
+                    _period == _Period.all
+                        ? 'الفترة تطبّق على الدفعات والمساهمات الجديدة. الأرصدة تظهر كما هي اليوم.'
+                        : 'الدفعات والمساهمات الجديدة خلال: ${_periodText()}. الأرصدة تظهر كما هي اليوم.',
+                    style: TextStyle(fontSize: 11.5, color: p.muted),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 14),
+
+              if (scoped) ...[
+                Panel(
+                  onTap: () => context.push('/investors/${f.investor!.id}'),
+                  child: Row(children: [
+                    Avatar(f.investor!.fullName, size: 44, filled: true),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('كشف حساب', style: TextStyle(fontSize: 12, color: p.muted)),
+                        Text(f.investor!.fullName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                    Icon(Icons.chevron_left, color: p.muted),
+                  ]),
+                ),
+                const SizedBox(height: 10),
+              ],
+              _SummaryCard(f.live, investorCount: f.investors.length, started: f.started, showInvestors: !scoped),
               const SizedBox(height: 22),
               const SectionHeader('جدول الاستحقاقات'),
               const SizedBox(height: 2),
-              Text('المبالغ المتبقية حسب شهر الاستحقاق، لتجهيز السيولة',
-                  style: TextStyle(fontSize: 12, color: context.palette.muted)),
+              Text('المبالغ المتبقية حسب شهر الاستحقاق', style: TextStyle(fontSize: 12, color: p.muted)),
               const SizedBox(height: 8),
-              _MaturitySchedule(live),
+              _MaturitySchedule(f.live),
               const SizedBox(height: 22),
-              const SectionHeader('الدفعات حسب الفترة'),
+              SectionHeader('الدفعات · ${_periodText()}'),
               const SizedBox(height: 6),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final p in _Period.values) _chip(_periodLabels[p]!, _period == p, () => setState(() => _period = p)),
-              ]),
-              const SizedBox(height: 10),
-              _PaymentsByKind(payments, _period),
+              _PaymentsByKind(f.payments),
               const SizedBox(height: 22),
-              const SectionHeader('حسب المساهم'),
-              const SizedBox(height: 6),
-              _ByInvestor(live, investors),
+              if (!scoped) ...[
+                const SectionHeader('حسب المساهم'),
+                const SizedBox(height: 6),
+                _ByInvestor(f.live, f.investors),
+              ] else ...[
+                SectionHeader('المساهمات (${f.live.length})'),
+                const SizedBox(height: 6),
+                if (f.live.isEmpty)
+                  Panel(child: Text('لا توجد مساهمات', style: TextStyle(color: p.muted)))
+                else
+                  for (final c in f.live) ...[
+                    ContributionTile(c, showName: false),
+                    const SizedBox(height: 10),
+                  ],
+                const SizedBox(height: 12),
+                SectionHeader('سجل الدفعات (${f.payments.length})'),
+                const SizedBox(height: 6),
+                if (f.payments.isEmpty)
+                  Panel(child: Text('لا توجد دفعات في هذه الفترة', style: TextStyle(color: p.muted)))
+                else
+                  Panel(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                    child: Column(children: [
+                      for (var i = 0; i < f.payments.length; i++)
+                        PaymentRow(f.payments[i], last: i == f.payments.length - 1),
+                    ]),
+                  ),
+              ],
             ],
           );
         }, onRetry: () => refreshAll(ref)),
@@ -143,11 +289,28 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   }
 }
 
+class _Filtered {
+  _Filtered({
+    required this.investor,
+    required this.investors,
+    required this.live,
+    required this.payments,
+    required this.started,
+  });
+  final Investor? investor;
+  final List<Investor> investors;
+  final List<Contribution> live;
+  final List<Payment> payments;
+  final List<Contribution> started;
+}
+
 // ---------- الملخص العام ----------
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard(this.live, {required this.investorCount});
+  const _SummaryCard(this.live, {required this.investorCount, required this.started, this.showInvestors = true});
   final List<Contribution> live;
   final int investorCount;
+  final List<Contribution> started;
+  final bool showInvestors;
 
   @override
   Widget build(BuildContext context) {
@@ -189,10 +352,13 @@ class _SummaryCard extends StatelessWidget {
       Panel(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         child: Column(children: [
-          InfoRow('عدد المساهمين', '$investorCount'),
+          if (showInvestors) InfoRow('عدد المساهمين', '$investorCount'),
+          if (started.isNotEmpty)
+            InfoRow('مساهمات جديدة في الفترة (${started.length})',
+                '${money(started.fold<double>(0, (s, c) => s + c.amount))} ر.س'),
           InfoRow('مساهمات قائمة', '$open'),
           InfoRow('مساهمات مكتملة', '$done'),
-          InfoRow('متوسط نسبة العائد', '${weightedRate.toStringAsFixed(1)}%'),
+          InfoRow('متوسط العائد السنوي', '${weightedRate.toStringAsFixed(1)}%'),
           InfoRow(
             'متأخرات (${overdue.length})',
             '${money(overdueAmount)} ر.س',
@@ -284,25 +450,15 @@ class _Bucket {
   final double total;
 }
 
-// ---------- الدفعات حسب الفترة ----------
+// ---------- الدفعات حسب النوع ----------
 class _PaymentsByKind extends StatelessWidget {
-  const _PaymentsByKind(this.payments, this.period);
-  final List<Payment> payments;
-  final _Period period;
+  const _PaymentsByKind(this.list);
+  final List<Payment> list;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final now = DateTime.now();
-    final DateTime? from = switch (period) {
-      _Period.month => DateTime(now.year, now.month, 1),
-      _Period.quarter => DateTime(now.year, now.month - 2, 1),
-      _Period.year => DateTime(now.year, 1, 1),
-      _Period.all => null,
-    };
-    final list = from == null ? payments : payments.where((x) => !x.paidOn.isBefore(from)).toList();
     final total = list.fold<double>(0, (s, x) => s + x.amount);
-
     return Panel(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       child: Column(children: [
