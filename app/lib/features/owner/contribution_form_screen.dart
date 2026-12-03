@@ -159,7 +159,7 @@ class _ContributionFormScreenState extends ConsumerState<ContributionFormScreen>
                         controller: _rate,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         textDirection: TextDirection.ltr,
-                        decoration: const InputDecoration(labelText: 'نسبة العائد %'),
+                        decoration: const InputDecoration(labelText: 'العائد السنوي %'),
                         validator: (v) {
                           final r = double.tryParse((v ?? '').replaceAll('٫', '.').trim());
                           return (r == null || r < 0) ? 'اكتب النسبة' : null;

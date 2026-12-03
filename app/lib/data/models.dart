@@ -117,14 +117,15 @@ class Contribution {
       );
 }
 
-/// نفس معادلة قاعدة البيانات، لعرض النتيجة قبل الحفظ
+/// نفس معادلة قاعدة البيانات، لعرض النتيجة قبل الحفظ.
+/// النسبة سنوية: العائد = المبلغ × النسبة ÷ 100 × (الأشهر ÷ 12)
 class ContributionCalc {
   ContributionCalc({required this.amount, required this.rate, required this.start, required this.months});
   final double amount, rate;
   final DateTime start;
   final int months;
 
-  double get returnAmount => (amount * rate / 100 * 100).roundToDouble() / 100;
+  double get returnAmount => (amount * rate / 100 * months / 12 * 100).roundToDouble() / 100;
   double get total => amount + returnAmount;
   DateTime get maturity => addMonths(start, months);
 }

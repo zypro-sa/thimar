@@ -17,8 +17,14 @@ void main() {
     expect(addMonths(DateTime(2026, 11, 15), 2), DateTime(2027, 1, 15));
   });
 
+  test('النسبة سنوية: تُحسب حسب المدة', () {
+    expect(ContributionCalc(amount: 100000, rate: 12, start: DateTime(2026, 1, 1), months: 6).returnAmount, 6000);
+    expect(ContributionCalc(amount: 100000, rate: 12, start: DateTime(2026, 1, 1), months: 18).total, 118000);
+    expect(ContributionCalc(amount: 100000, rate: 12, start: DateTime(2026, 1, 1), months: 24).returnAmount, 24000);
+  });
+
   test('تقريب العائد لهللتين', () {
-    final c = ContributionCalc(amount: 33333.33, rate: 7.5, start: DateTime(2026, 1, 1), months: 6);
+    final c = ContributionCalc(amount: 33333.33, rate: 7.5, start: DateTime(2026, 1, 1), months: 12);
     expect(c.returnAmount, 2500.0);
   });
 

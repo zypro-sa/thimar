@@ -358,7 +358,7 @@ class _SummaryCard extends StatelessWidget {
                 '${money(started.fold<double>(0, (s, c) => s + c.amount))} ر.س'),
           InfoRow('مساهمات قائمة', '$open'),
           InfoRow('مساهمات مكتملة', '$done'),
-          InfoRow('متوسط نسبة العائد', '${weightedRate.toStringAsFixed(1)}%'),
+          InfoRow('متوسط العائد السنوي', '${weightedRate.toStringAsFixed(1)}%'),
           InfoRow(
             'متأخرات (${overdue.length})',
             '${money(overdueAmount)} ر.س',

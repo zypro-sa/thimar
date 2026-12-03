@@ -151,7 +151,7 @@ class _ContributionCard extends StatelessWidget {
           children: [
             Figure('مبلغ المساهمة', money(c.amount), size: 13),
             Figure('تاريخ المساهمة', date(c.startDate), size: 13),
-            Figure('نسبة العائد', '${money(c.returnRate)}%', size: 13),
+            Figure('العائد السنوي', '${money(c.returnRate)}%', size: 13),
             Figure('مدة المساهمة', months(c.durationMonths), size: 13),
             Figure('تاريخ الاستحقاق', date(c.maturityDate), size: 13),
             Figure('الإجمالي المستحق', money(c.totalDue), size: 13),

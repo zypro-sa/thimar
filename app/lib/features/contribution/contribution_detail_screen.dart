@@ -72,7 +72,7 @@ class ContributionDetailScreen extends ConsumerWidget {
                   child: Column(children: [
                     InfoRow('مبلغ المساهمة', '${money(c.amount)} ر.س'),
                     InfoRow('تاريخ المساهمة', date(c.startDate)),
-                    InfoRow('نسبة العائد', '${money(c.returnRate)}%'),
+                    InfoRow('نسبة العائد السنوية', '${money(c.returnRate)}%'),
                     InfoRow('مدة المساهمة', months(c.durationMonths)),
                     InfoRow('تاريخ الاستحقاق', date(c.maturityDate)),
                     InfoRow('قيمة العائد', '${money(c.returnAmount)} ر.س'),

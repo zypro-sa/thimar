@@ -354,7 +354,7 @@ Future<Uint8List> buildReportPdf({
             ['المساهمات القائمة', '${open.length}'],
             ['المساهمات المكتملة', '${live.length - open.length}'],
             ['الإجمالي المستحق (رأس المال + العوائد)', '${money(t.totalDue)} ر.س'],
-            ['متوسط نسبة العائد (مرجّح بالمبلغ)', '${weightedRate.toStringAsFixed(1)}%'],
+            ['متوسط العائد السنوي (مرجّح بالمبلغ)', '${weightedRate.toStringAsFixed(1)}%'],
             ['المتأخرات (${overdue.length})', '${money(sumRemaining(overdue))} ر.س'],
           ],
         ),
@@ -408,7 +408,7 @@ Future<Uint8List> buildReportPdf({
             pw.Text('لا توجد مساهمات', style: st(9, color: _muted))
           else
             table(
-              headers: ['التاريخ', 'المبلغ', 'النسبة', 'المدة', 'الاستحقاق', 'المستحق', 'حصل', 'متبقي'],
+              headers: ['التاريخ', 'المبلغ', 'العائد السنوي', 'المدة', 'الاستحقاق', 'المستحق', 'حصل', 'متبقي'],
               flex: [3, 3, 2, 2, 3, 3, 3, 3],
               colors: [null, null, null, null, null, null, _green, _orangeText],
               rows: [
@@ -452,7 +452,7 @@ Future<Uint8List> buildReportPdf({
 
         pw.SizedBox(height: 18),
         pw.Text(
-          'المبالغ بالريال السعودي. العائد محسوب على كامل مدة كل مساهمة. '
+          'المبالغ بالريال السعودي. نسبة العائد سنوية، والعائد محسوب حسب مدة كل مساهمة. '
           'لا تشمل الإجماليات المساهمات الملغاة.${preparedBy == null ? '' : ' أعدّه: $preparedBy.'}',
           style: st(7.5, color: _muted),
         ),

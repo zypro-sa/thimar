@@ -10,7 +10,7 @@ void main() {
   test('يُنشئ تقرير PDF ببيانات تجريبية', () async {
     final now = DateTime.now();
     Contribution c(String id, String inv, String name, double amount, double rate, int months, DateTime start, double paid) {
-      final ret = amount * rate / 100;
+      final ret = amount * rate / 100 * months / 12;
       return Contribution(
         id: id, investorId: inv, investorName: name, amount: amount, startDate: start, returnRate: rate,
         durationMonths: months, maturityDate: DateTime(start.year, start.month + months, start.day),
