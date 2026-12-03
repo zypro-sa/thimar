@@ -118,6 +118,7 @@ class _ContributionFormScreenState extends ConsumerState<ContributionFormScreen>
                   Text('المساهم', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.primary)),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
+                    key: ValueKey('inv-${investors.length}'),
                     initialValue: investors.any((i) => i.id == _investorId) ? _investorId : null,
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'اختر المساهم'),
