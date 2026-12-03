@@ -1,0 +1,27 @@
+name: Flutter checks
+
+on:
+  pull_request:
+    paths: ["app/**", ".github/workflows/flutter.yml"]
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/flutter.yml"]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - name: Build web (check it compiles)
+        run: flutter build web --release
