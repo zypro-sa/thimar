@@ -153,7 +153,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
               const SizedBox(width: 10),
               Expanded(
                 child: DropdownButtonFormField<String>(
-                  value: _method,
+                  initialValue: _method,
                   decoration: const InputDecoration(labelText: 'الطريقة'),
                   items: [
                     for (final e in Payment.methods.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),

@@ -87,9 +87,9 @@ class Repository {
   Future<List<Contribution>> contributions({String? investorId}) async {
     var q = _db.from('contributions').select('*, investors(full_name)');
     if (investorId != null) q = q.eq('investor_id', investorId);
-    final results = await Future.wait([q.order('maturity_date'), _paidMap()]);
-    final rows = results[0] as List<Map<String, dynamic>>;
-    final paid = results[1] as Map<String, double>;
+    final paidFuture = _paidMap();
+    final List<Map<String, dynamic>> rows = await q.order('maturity_date');
+    final paid = await paidFuture;
     return rows.map((m) => Contribution.fromMap(m, paid: paid[m['id']] ?? 0)).toList();
   }
 
