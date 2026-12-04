@@ -18,6 +18,7 @@ import 'features/owner/investor_profile_screen.dart';
 import 'features/owner/investors_screen.dart';
 import 'features/owner/payments_screen.dart';
 import 'features/owner/reports_screen.dart';
+import 'features/profile/profile_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/team/team_screen.dart';
 
@@ -76,6 +77,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/reports', pageBuilder: (_, s) => _tab(s, const RequirePerm(Perm.reportsView, child: ReportsScreen()))),
           GoRoute(path: '/more', pageBuilder: (_, s) => _tab(s, const SettingsScreen(embedded: true))),
           // الصفحات الفرعية
+          GoRoute(path: '/more/profile', builder: (_, __) => const ProfileScreen()),
           GoRoute(path: '/more/team', builder: (_, __) => const RequirePerm(Perm.teamView, child: TeamScreen())),
           GoRoute(
             path: '/more/team/:id',

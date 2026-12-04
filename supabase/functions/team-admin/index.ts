@@ -2,7 +2,8 @@
 // الإضافة تحتاج صلاحية team.add، والباقي team.edit. المالك له كل شيء.
 //
 //   { action: "create", email, name, role: "manager" | "employee", job_title?, phone?, password }
-//   { action: "update", user_id, name?, job_title?, phone? }
+//   { action: "update", user_id, name?, job_title?, phone?, email? }
+//   { action: "update_self", name?, job_title?, phone?, email? }   ← أي مستخدم لنفسه
 //   { action: "set_password", user_id, password }
 //   { action: "set_active", user_id, active }
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -48,6 +49,38 @@ Deno.serve(async (req) => {
     return json({ error: "bad_request" }, 400);
   }
   const action = String(body.action ?? "");
+
+  const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  // تغيير البريد: حساب الدخول + الملف + سجل المساهم إن وُجد
+  const changeEmail = async (userId: string, raw: unknown) => {
+    const email = String(raw ?? "").trim().toLowerCase();
+    if (!emailRe.test(email)) return "invalid_email";
+    const { data: cur } = await admin.from("profiles").select("email").eq("id", userId).maybeSingle();
+    if (cur?.email === email) return null;
+    const { error } = await admin.auth.admin.updateUserById(userId, { email, email_confirm: true });
+    if (error) return (error.message ?? "").toLowerCase().includes("already") ? "email_already_registered" : "update_failed";
+    await admin.from("profiles").update({ email }).eq("id", userId);
+    await admin.from("investors").update({ email }).eq("user_id", userId);
+    return null;
+  };
+
+  // ---------- تعديل بياناتي ----------
+  if (action === "update_self") {
+    const patch: Record<string, unknown> = {};
+    if (me.role !== "investor") {
+      for (const [k, col] of [["name", "full_name"], ["job_title", "job_title"], ["phone", "phone"]] as const) {
+        const v = clean(body[k]);
+        if (v !== undefined) patch[col] = v;
+      }
+    }
+    if (Object.keys(patch).length) await admin.from("profiles").update(patch).eq("id", meId);
+    if (patch.full_name) await admin.auth.admin.updateUserById(meId, { user_metadata: { full_name: patch.full_name } });
+    if (body.email !== undefined) {
+      const err = await changeEmail(meId, body.email);
+      if (err) return json({ error: err }, 400);
+    }
+    return json({ ok: true });
+  }
 
   // ---------- إضافة عضو ----------
   if (action === "create") {
@@ -95,6 +128,10 @@ Deno.serve(async (req) => {
     }
     if (Object.keys(patch).length) await admin.from("profiles").update(patch).eq("id", userId);
     if (patch.full_name) await admin.auth.admin.updateUserById(userId, { user_metadata: { full_name: patch.full_name } });
+    if (body.email !== undefined) {
+      const err = await changeEmail(userId, body.email);
+      if (err) return json({ error: err }, 400);
+    }
     return json({ ok: true });
   }
 

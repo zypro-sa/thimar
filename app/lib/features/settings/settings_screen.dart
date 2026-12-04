@@ -32,15 +32,27 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 14),
         ],
         Panel(
+          onTap: () => context.push('/more/profile'),
           child: Row(children: [
-            const Icon(Icons.alternate_email),
+            Avatar(profile?.displayName ?? (user?.email ?? ''), size: 48, filled: true),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(profile == null ? '' : 'الدور: ${profile.roleLabel}', style: TextStyle(fontSize: 12, color: p.muted)),
-                Text(user?.email ?? '', textDirection: TextDirection.ltr, style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(
+                  (profile?.fullName?.isNotEmpty ?? false) ? profile!.fullName! : 'أضف اسمك',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                    color: (profile?.fullName?.isNotEmpty ?? false) ? null : p.accentText,
+                  ),
+                ),
+                Text(profile?.email ?? user?.email ?? '',
+                    textDirection: TextDirection.ltr, style: TextStyle(fontSize: 12, color: p.muted)),
+                Text(profile == null ? '' : profile.roleLabel, style: TextStyle(fontSize: 12, color: p.muted)),
               ]),
             ),
+            Text('تعديل', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.primary)),
+            Icon(Icons.chevron_left, color: p.muted),
           ]),
         ),
         const SizedBox(height: 18),
