@@ -11,6 +11,13 @@ import 'router.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(url: AppConfig.supabaseUrl, publishableKey: AppConfig.supabaseKey);
+  // انتظار استعادة الجلسة المحفوظة قبل أول توجيه، حتى لا تظهر شاشة الدخول
+  // لحظياً لمستخدم مسجل (خصوصاً عند إعادة فتح التطبيق على الآيفون).
+  try {
+    await Supabase.instance.client.auth.onAuthStateChange
+        .firstWhere((s) => s.event == AuthChangeEvent.initialSession)
+        .timeout(const Duration(seconds: 4));
+  } catch (_) {}
   runApp(const ProviderScope(child: ThimarApp()));
 }
 
