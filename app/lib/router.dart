@@ -20,7 +20,14 @@ import 'features/settings/settings_screen.dart';
 /// يعيد تقييم التوجيه عند تسجيل الدخول أو الخروج
 class _AuthRefresh extends ChangeNotifier {
   _AuthRefresh() {
-    _sub = Supabase.instance.client.auth.onAuthStateChange.listen((_) => notifyListeners());
+    // نعيد التوجيه فقط عند الدخول أو الخروج الفعلي، لا عند تجديد الرمز أو تحديث البيانات
+    _sub = Supabase.instance.client.auth.onAuthStateChange.listen((s) {
+      if (s.event == AuthChangeEvent.signedIn ||
+          s.event == AuthChangeEvent.signedOut ||
+          s.event == AuthChangeEvent.initialSession) {
+        notifyListeners();
+      }
+    });
   }
   late final StreamSubscription<AuthState> _sub;
 
