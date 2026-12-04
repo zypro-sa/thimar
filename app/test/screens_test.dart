@@ -19,6 +19,7 @@ import 'package:thimar/features/owner/investors_screen.dart';
 import 'package:thimar/features/owner/owner_home_screen.dart';
 import 'package:thimar/features/owner/payments_screen.dart';
 import 'package:thimar/features/owner/reports_screen.dart';
+import 'package:thimar/features/team/team_screen.dart';
 
 final _now = DateTime.now();
 
@@ -72,7 +73,16 @@ List<Override> _overrides({bool owner = true}) => [
       notificationSettingsProvider.overrideWith((ref) async => NotificationSettings(
           remindDays: [30, 7, 1], notifyOwner: true, notifyInvestor: true, notifyOnPayment: true, overdueReminders: true)),
       vapidKeyProvider.overrideWith((ref) async => 'test-key'),
+      teamProvider.overrideWith((ref) async => _team),
     ];
+
+final _team = [
+  Profile(id: 'u0', role: 'owner', fullName: 'المالك', email: 'info@afnaar.sa'),
+  Profile(id: 'u2', role: 'manager', fullName: 'سارة المدير', email: 'm@afnaar.sa', jobTitle: 'مديرة مالية',
+      permissions: {'team.add': true}),
+  Profile(id: 'u3', role: 'employee', fullName: 'خالد الموظف', email: 'e@afnaar.sa', phone: '0550000000'),
+  Profile(id: 'u4', role: 'employee', fullName: 'عضو موقوف', email: 'x@afnaar.sa', isActive: false),
+];
 
 final _notifications = [
   AppNotification(id: 'n1', kind: 'due', title: 'استحقاق بعد 30 يوماً: محمد عبدالله الأحمد',
@@ -123,6 +133,9 @@ void main() {
     'الإشعارات': (const NotificationsScreen(), true),
     'إعدادات الإشعارات (المالك)': (const NotificationSettingsScreen(), true),
     'إعدادات الإشعارات (المساهم)': (const NotificationSettingsScreen(), false),
+    'الفريق': (const TeamScreen(), true),
+    'عضو (مدير مخصص)': (const MemberScreen(userId: 'u2'), true),
+    'عضو (المالك)': (const MemberScreen(userId: 'u0'), true),
     'محفظتي (المساهم)': (const PortfolioScreen(), false),
     'تفاصيل المساهمة (المساهم)': (const ContributionDetailScreen(contributionId: '1'), false),
   };
@@ -184,3 +197,4 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 }
+

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
+import '../../core/permissions.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
@@ -23,7 +24,9 @@ class ContributionDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    final isOwner = ref.watch(profileProvider).valueOrNull?.isOwner ?? false;
+    final canEdit = ref.watch(canProvider(Perm.contributionsEdit));
+    final canPay = ref.watch(canProvider(Perm.paymentsAdd));
+    final canInvestors = ref.watch(canProvider(Perm.investorsView));
     final contribution = ref.watch(contributionProvider(contributionId));
     final payments = ref.watch(paymentsProvider(contributionId));
 
@@ -31,10 +34,10 @@ class ContributionDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('تفاصيل المساهمة'),
         actions: [
-          if (isOwner && contribution.hasValue) _StatusMenu(contribution.value!),
+          if (canEdit && contribution.hasValue) _StatusMenu(contribution.value!),
         ],
       ),
-      bottomNavigationBar: isOwner && contribution.hasValue && contribution.value!.status == 'active'
+      bottomNavigationBar: canPay && contribution.hasValue && contribution.value!.status == 'active'
           ? SafeArea(
               child: Container(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
@@ -55,7 +58,7 @@ class ContributionDetailScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               children: [
                 Panel(
-                  onTap: isOwner ? () => context.push('/investors/${c.investorId}') : null,
+                  onTap: canInvestors ? () => context.push('/investors/${c.investorId}') : null,
                   child: Row(children: [
                     Avatar(c.investorName, size: 48, filled: true),
                     const SizedBox(width: 12),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
+import '../../core/permissions.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
@@ -128,7 +129,8 @@ class _ContributionFormScreenState extends ConsumerState<ContributionFormScreen>
                     onChanged: (v) => setState(() => _investorId = v),
                     validator: (v) => v == null ? 'اختر المساهم' : null,
                   ),
-                  TextButton.icon(
+                  if (ref.watch(canProvider(Perm.investorsAdd)))
+                    TextButton.icon(
                     onPressed: () => context.push('/investors/new'),
                     icon: const Icon(Icons.person_add_alt, size: 18),
                     label: const Text('إضافة مساهم جديد'),

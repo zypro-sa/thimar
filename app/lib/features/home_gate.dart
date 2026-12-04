@@ -25,23 +25,29 @@ class HomeGate extends ConsumerWidget {
             ),
           );
         }
-        return p.isOwner ? const OwnerHomeScreen() : const PortfolioScreen();
+        return p.isStaff ? const OwnerHomeScreen() : const PortfolioScreen();
       },
       onRetry: () => ref.invalidate(profileProvider),
     );
   }
 }
 
-/// صفحات خاصة بالمالك: إن فتحها مساهم تظهر له رسالة بدلها
-class OwnerOnly extends ConsumerWidget {
-  const OwnerOnly({super.key, required this.child});
+/// صفحات تحتاج صلاحية معيّنة: من لا يملكها تظهر له رسالة بدلها
+class RequirePerm extends ConsumerWidget {
+  const RequirePerm(this.perm, {super.key, required this.child});
+  final String perm;
   final Widget child;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(profileProvider).valueOrNull;
     if (p == null) return const Center(child: CircularProgressIndicator());
-    if (!p.isOwner) return const Center(child: Text('هذه الصفحة متاحة للمالك فقط'));
+    if (!p.can(perm)) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: Text('ليست لديك صلاحية لفتح هذه الصفحة')),
+      );
+    }
     return child;
   }
 }

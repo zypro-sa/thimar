@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
+import '../../core/permissions.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
@@ -41,7 +42,7 @@ class OwnerHomeScreen extends ConsumerWidget {
             children: [
               AppHeader(
                 subtitle: 'ثمار · ${_greeting()}',
-                title: (profile?.fullName?.isNotEmpty ?? false) ? profile!.fullName! : 'المالك',
+                title: profile?.displayName ?? '',
               ),
               const SizedBox(height: 18),
               Container(
@@ -94,7 +95,7 @@ class OwnerHomeScreen extends ConsumerWidget {
                   icon: Icons.savings_outlined,
                   title: 'لا توجد مساهمات بعد',
                   message: 'ابدأ بإضافة مساهم، ثم سجّل مساهمته',
-                  action: 'إضافة مساهم',
+                  action: ref.watch(canProvider(Perm.investorsAdd)) ? 'إضافة مساهم' : null,
                   onAction: () => context.push('/investors/new'),
                 ),
               ],

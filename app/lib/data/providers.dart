@@ -98,6 +98,17 @@ final vapidKeyProvider = FutureProvider<String?>((ref) {
   return ref.watch(repoProvider).vapidPublicKey();
 });
 
+/// أعضاء الفريق (المالك والمدراء والموظفون)
+final teamProvider = FutureProvider<List<Profile>>((ref) {
+  ref.watch(sessionUserProvider);
+  return ref.watch(repoProvider).team();
+});
+
+/// صلاحية المستخدم الحالي
+final canProvider = Provider.family<bool, String>(
+  (ref, key) => ref.watch(profileProvider).valueOrNull?.can(key) ?? false,
+);
+
 /// يحدّث كل البيانات بعد أي إضافة أو تعديل
 void refreshAll(WidgetRef ref) {
   ref.invalidate(investorsProvider);
@@ -109,4 +120,5 @@ void refreshAll(WidgetRef ref) {
   ref.invalidate(paymentsProvider);
   ref.invalidate(recentPaymentsProvider);
   ref.invalidate(allPaymentsProvider);
+  ref.invalidate(teamProvider);
 }

@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'features/app_shell.dart';
 import 'features/auth/login_screen.dart';
 import 'features/contribution/contribution_detail_screen.dart';
+import 'core/permissions.dart';
 import 'features/home_gate.dart';
 import 'features/notifications/notification_settings_screen.dart';
 import 'features/notifications/notifications_screen.dart';
@@ -18,6 +19,7 @@ import 'features/owner/investors_screen.dart';
 import 'features/owner/payments_screen.dart';
 import 'features/owner/reports_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/team/team_screen.dart';
 
 /// يعيد تقييم التوجيه عند تسجيل الدخول أو الخروج
 class _AuthRefresh extends ChangeNotifier {
@@ -69,26 +71,31 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           // التبويبات
           GoRoute(path: '/', pageBuilder: (_, s) => _tab(s, const HomeGate())),
-          GoRoute(path: '/investors', pageBuilder: (_, s) => _tab(s, const OwnerOnly(child: InvestorsScreen()))),
-          GoRoute(path: '/payments', pageBuilder: (_, s) => _tab(s, const OwnerOnly(child: PaymentsScreen()))),
-          GoRoute(path: '/reports', pageBuilder: (_, s) => _tab(s, const OwnerOnly(child: ReportsScreen()))),
+          GoRoute(path: '/investors', pageBuilder: (_, s) => _tab(s, const RequirePerm(Perm.investorsView, child: InvestorsScreen()))),
+          GoRoute(path: '/payments', pageBuilder: (_, s) => _tab(s, const RequirePerm(Perm.paymentsView, child: PaymentsScreen()))),
+          GoRoute(path: '/reports', pageBuilder: (_, s) => _tab(s, const RequirePerm(Perm.reportsView, child: ReportsScreen()))),
           GoRoute(path: '/more', pageBuilder: (_, s) => _tab(s, const SettingsScreen(embedded: true))),
           // الصفحات الفرعية
+          GoRoute(path: '/more/team', builder: (_, __) => const RequirePerm(Perm.teamView, child: TeamScreen())),
+          GoRoute(
+            path: '/more/team/:id',
+            builder: (_, s) => RequirePerm(Perm.teamView, child: MemberScreen(userId: s.pathParameters['id']!)),
+          ),
           GoRoute(path: '/notifications', builder: (_, __) => const NotificationsScreen()),
           GoRoute(path: '/more/notifications', builder: (_, __) => const NotificationSettingsScreen()),
-          GoRoute(path: '/investors/new', builder: (_, __) => const OwnerOnly(child: InvestorFormScreen())),
+          GoRoute(path: '/investors/new', builder: (_, __) => const RequirePerm(Perm.investorsAdd, child: InvestorFormScreen())),
           GoRoute(
             path: '/investors/:id',
-            builder: (_, s) => OwnerOnly(child: InvestorProfileScreen(investorId: s.pathParameters['id']!)),
+            builder: (_, s) => RequirePerm(Perm.investorsView, child: InvestorProfileScreen(investorId: s.pathParameters['id']!)),
           ),
           GoRoute(
             path: '/investors/:id/edit',
-            builder: (_, s) => OwnerOnly(child: InvestorFormScreen(investorId: s.pathParameters['id'])),
+            builder: (_, s) => RequirePerm(Perm.investorsEdit, child: InvestorFormScreen(investorId: s.pathParameters['id'])),
           ),
           GoRoute(
             path: '/contributions/new',
             builder: (_, s) =>
-                OwnerOnly(child: ContributionFormScreen(investorId: s.uri.queryParameters['investor'])),
+                RequirePerm(Perm.contributionsAdd, child: ContributionFormScreen(investorId: s.uri.queryParameters['investor'])),
           ),
           GoRoute(
             path: '/contributions/:id',

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:printing/printing.dart';
 
 import '../../core/format.dart';
+import '../../core/permissions.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
@@ -156,7 +157,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             children: [
               Row(children: [
                 const Expanded(child: Text('التقارير', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
-                OutlinedButton.icon(
+                if (ref.watch(canProvider(Perm.reportsExport)))
+                  OutlinedButton.icon(
                   onPressed: _exporting ? null : _exportPdf,
                   style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
                   icon: _exporting

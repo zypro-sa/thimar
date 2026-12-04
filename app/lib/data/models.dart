@@ -1,17 +1,54 @@
 import '../core/format.dart';
+import '../core/permissions.dart';
 
 double _num(dynamic v) => v == null ? 0 : (v is num ? v.toDouble() : double.parse(v.toString()));
 DateTime _date(dynamic v) => DateTime.parse(v as String);
 
 class Profile {
-  Profile({required this.id, required this.role, this.fullName});
+  Profile({
+    required this.id,
+    required this.role,
+    this.fullName,
+    this.permissions = const {},
+    this.isActive = true,
+    this.jobTitle,
+    this.phone,
+    this.email,
+  });
   final String id;
   final String role;
-  final String? fullName;
-  bool get isOwner => role == 'owner';
+  final String? fullName, jobTitle, phone, email;
+  final Map<String, dynamic> permissions;
+  final bool isActive;
 
-  factory Profile.fromMap(Map<String, dynamic> m) =>
-      Profile(id: m['id'] as String, role: m['role'] as String, fullName: m['full_name'] as String?);
+  bool get isOwner => role == 'owner';
+  bool get isInvestor => role == 'investor';
+
+  /// عضو فريق (المالك أو مدير أو موظف)
+  bool get isStaff => !isInvestor;
+  String get roleLabel => Perm.roles[role] ?? role;
+  String get displayName => (fullName?.isNotEmpty ?? false) ? fullName! : (email ?? '—');
+
+  /// هل لديه الصلاحية؟ (المالك له كل شيء، والمساهم لا شيء من صلاحيات الفريق)
+  bool can(String key) {
+    if (!isActive || isInvestor) return false;
+    if (isOwner) return true;
+    final v = permissions[key];
+    return v is bool ? v : Perm.roleDefault(role, key);
+  }
+
+  bool isCustomized(String key) => permissions[key] is bool;
+
+  factory Profile.fromMap(Map<String, dynamic> m) => Profile(
+        id: m['id'] as String,
+        role: m['role'] as String,
+        fullName: m['full_name'] as String?,
+        permissions: (m['permissions'] as Map?)?.cast<String, dynamic>() ?? const {},
+        isActive: m['is_active'] as bool? ?? true,
+        jobTitle: m['job_title'] as String?,
+        phone: m['phone'] as String?,
+        email: m['email'] as String?,
+      );
 }
 
 class Investor {
