@@ -21,6 +21,25 @@ class Repository {
     return m == null ? null : Profile.fromMap(m);
   }
 
+  // ---------- الفريق ----------
+  Future<List<Profile>> team() async {
+    final rows = await _db.from('profiles').select().neq('role', 'investor').order('created_at');
+    return rows.map(Profile.fromMap).toList();
+  }
+
+  Future<void> setMemberPermissions(String userId, Map<String, bool> overrides) =>
+      _db.from('profiles').update({'permissions': overrides}).eq('id', userId);
+
+  /// تغيير الدور يعيد الصلاحيات إلى افتراضيات الدور الجديد
+  Future<void> setMemberRole(String userId, String role) =>
+      _db.from('profiles').update({'role': role, 'permissions': <String, bool>{}}).eq('id', userId);
+
+  Future<void> teamAdmin(Map<String, dynamic> body) async {
+    final res = await _db.functions.invoke('team-admin', body: body);
+    final data = res.data;
+    if (data is Map && data['error'] != null) throw Exception(data['error']);
+  }
+
   // ---------- المساهمون ----------
   Future<List<Investor>> investors() async {
     final rows = await _db.from('investors').select().order('full_name');

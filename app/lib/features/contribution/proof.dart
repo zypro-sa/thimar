@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/format.dart';
+import '../../core/permissions.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
@@ -99,7 +100,7 @@ class _PaymentDetailsState extends ConsumerState<_PaymentDetails> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final pay = widget.pay;
-    final isOwner = ref.watch(profileProvider).valueOrNull?.isOwner ?? false;
+    final canAttach = ref.watch(canProvider(Perm.paymentsAdd));
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -123,7 +124,7 @@ class _PaymentDetailsState extends ConsumerState<_PaymentDetails> {
               icon: const Icon(Icons.receipt_long_outlined),
               label: const Text('عرض إثبات السداد'),
             )
-          else if (isOwner)
+          else if (canAttach)
             OutlinedButton.icon(
               onPressed: _busy ? null : _attach,
               icon: const Icon(Icons.attach_file),

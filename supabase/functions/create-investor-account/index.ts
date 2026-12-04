@@ -1,5 +1,5 @@
 // ينشئ حساب دخول لمساهم بكلمة مرور مؤقتة.
-// يستدعيه المالك فقط من التطبيق؛ المفتاح الإداري يبقى على الخادم.
+// يستدعيه المالك أو عضو فريق لديه صلاحية تعديل المساهمين.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = {
@@ -19,14 +19,17 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
 
-  // التحقق من أن المستدعي هو المالك
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token) return json({ error: "unauthorized" }, 401);
   const { data: caller, error: callerErr } = await admin.auth.getUser(token);
   if (callerErr || !caller?.user) return json({ error: "unauthorized" }, 401);
 
-  const { data: profile } = await admin.from("profiles").select("role").eq("id", caller.user.id).maybeSingle();
-  if (profile?.role !== "owner") return json({ error: "forbidden" }, 403);
+  const { data: profile } = await admin.from("profiles").select("role, is_active").eq("id", caller.user.id).maybeSingle();
+  if (!profile?.is_active) return json({ error: "forbidden" }, 403);
+  if (profile.role !== "owner") {
+    const { data: allowed } = await admin.rpc("perm_of", { p_user: caller.user.id, p: "investors.edit" });
+    if (allowed !== true) return json({ error: "forbidden" }, 403);
+  }
 
   let body: { investor_id?: string; password?: string };
   try {
@@ -58,7 +61,6 @@ Deno.serve(async (req) => {
     return json({ error: msg.includes("already") ? "email_already_registered" : "create_failed" }, 400);
   }
 
-  // الربط يتم تلقائياً عبر trigger، وهذا للتأكيد
   await admin.from("investors").update({ user_id: created.user.id }).eq("id", investorId).is("user_id", null);
 
   return json({ ok: true });

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/permissions.dart';
 import '../../core/theme.dart';
 import '../../core/theme_mode.dart';
 import '../../data/providers.dart';
@@ -19,13 +20,15 @@ class SettingsScreen extends ConsumerWidget {
     final p = context.palette;
     final mode = ref.watch(themeModeProvider);
     final user = Supabase.instance.client.auth.currentUser;
-    final isOwner = ref.watch(profileProvider).valueOrNull?.isOwner ?? false;
+    final profile = ref.watch(profileProvider).valueOrNull;
+    final isOwner = profile?.isOwner ?? false;
+    final isStaff = profile?.isStaff ?? false;
 
     final body = ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
       children: [
         if (embedded) ...[
-          Text(isOwner ? 'المزيد' : 'حسابي', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+          Text(isStaff ? 'المزيد' : 'حسابي', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
           const SizedBox(height: 14),
         ],
         Panel(
@@ -34,7 +37,7 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(isOwner ? 'حساب المالك' : 'حساب المساهم', style: TextStyle(fontSize: 12, color: p.muted)),
+                Text(profile == null ? '' : 'الدور: ${profile.roleLabel}', style: TextStyle(fontSize: 12, color: p.muted)),
                 Text(user?.email ?? '', textDirection: TextDirection.ltr, style: const TextStyle(fontWeight: FontWeight.w600)),
               ]),
             ),
@@ -53,6 +56,21 @@ class SettingsScreen extends ConsumerWidget {
           onSelectionChanged: (s) => ref.read(themeModeProvider.notifier).set(s.first),
         ),
         const SizedBox(height: 18),
+        if (profile?.can(Perm.teamView) ?? false) ...[
+          const SectionHeader('الإدارة'),
+          const SizedBox(height: 6),
+          Panel(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.groups_outlined),
+              title: const Text('الفريق والصلاحيات'),
+              subtitle: Text('الأعضاء وأدوارهم وما يستطيع كل منهم فعله', style: TextStyle(fontSize: 12, color: p.muted)),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: () => context.push('/more/team'),
+            ),
+          ),
+          const SizedBox(height: 18),
+        ],
         const SectionHeader('الإشعارات'),
         const SizedBox(height: 6),
         Panel(

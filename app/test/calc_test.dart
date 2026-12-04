@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:thimar/core/format.dart';
+import 'package:thimar/core/permissions.dart';
 import 'package:thimar/data/models.dart';
 
 void main() {
@@ -47,5 +48,22 @@ void main() {
     expect(daysLabel(2), 'بعد يومين');
     expect(daysLabel(-3), 'متأخر 3 أيام');
     expect(money(1250000), '1,250,000');
+  });
+
+  test('الصلاحيات: افتراضيات الأدوار والتخصيص', () {
+    final owner = Profile(id: '1', role: 'owner');
+    final manager = Profile(id: '2', role: 'manager');
+    final employee = Profile(id: '3', role: 'employee', permissions: {'reports.view': true, 'payments.add': false});
+    final investor = Profile(id: '4', role: 'investor');
+    final off = Profile(id: '5', role: 'manager', isActive: false);
+    expect(owner.can(Perm.teamEdit), true);
+    expect(manager.can(Perm.contributionsAdd), true);
+    expect(manager.can(Perm.teamEdit), false);
+    expect(employee.can(Perm.paymentsView), true);
+    expect(employee.can(Perm.paymentsAdd), false);
+    expect(employee.can(Perm.reportsView), true);
+    expect(employee.isCustomized(Perm.reportsView), true);
+    expect(investor.can(Perm.investorsView), false);
+    expect(off.can(Perm.investorsView), false);
   });
 }

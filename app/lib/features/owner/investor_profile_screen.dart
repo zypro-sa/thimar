@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
+import '../../core/permissions.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
@@ -23,19 +24,24 @@ class InvestorProfileScreen extends ConsumerWidget {
     final p = context.palette;
     final investor = ref.watch(investorProvider(investorId));
     final contributions = ref.watch(investorContributionsProvider(investorId));
+    final canEdit = ref.watch(canProvider(Perm.investorsEdit));
+    final canAddContribution = ref.watch(canProvider(Perm.contributionsAdd));
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('ملف المساهم'),
         actions: [
-          IconButton(
+          if (canEdit)
+            IconButton(
             tooltip: 'تعديل',
             icon: const Icon(Icons.edit_outlined),
             onPressed: () => context.push('/investors/$investorId/edit'),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: !canAddContribution
+          ? null
+          : FloatingActionButton.extended(
         onPressed: () => context.push('/contributions/new?investor=$investorId'),
         icon: const Icon(Icons.add),
         label: const Text('مساهمة جديدة', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -187,7 +193,7 @@ class _AccountCardState extends ConsumerState<_AccountCard> {
             Text(sub, style: TextStyle(fontSize: 12, color: p.muted)),
           ]),
         ),
-        if (!inv.hasAccount && inv.email != null)
+        if (!inv.hasAccount && inv.email != null && ref.watch(canProvider(Perm.investorsEdit)))
           TextButton(
             onPressed: _busy ? null : _create,
             child: Text(_busy ? '…' : 'إنشاء حساب', style: const TextStyle(fontWeight: FontWeight.w700)),
