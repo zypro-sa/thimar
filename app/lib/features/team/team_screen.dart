@@ -366,11 +366,16 @@ class MemberScreen extends ConsumerWidget {
                   ),
                 ]),
               ),
-              if (isMe)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text('لا يمكنك تعديل دورك أو صلاحياتك بنفسك.', style: TextStyle(fontSize: 12, color: p.muted)),
+              if (isMe) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () => context.push('/more/profile'),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('تعديل بياناتي'),
                 ),
+                const SizedBox(height: 6),
+                Text('لا يمكنك تعديل دورك أو صلاحياتك بنفسك.', style: TextStyle(fontSize: 12, color: p.muted)),
+              ],
               const SizedBox(height: 18),
               if (m.isOwner)
                 Panel(
@@ -652,6 +657,7 @@ class _EditMemberSheetState extends ConsumerState<_EditMemberSheet> {
   late final _name = TextEditingController(text: widget.m.fullName ?? '');
   late final _job = TextEditingController(text: widget.m.jobTitle ?? '');
   late final _phone = TextEditingController(text: widget.m.phone ?? '');
+  late final _email = TextEditingController(text: widget.m.email ?? '');
   bool _busy = false;
 
   @override
@@ -659,11 +665,13 @@ class _EditMemberSheetState extends ConsumerState<_EditMemberSheet> {
     _name.dispose();
     _job.dispose();
     _phone.dispose();
+    _email.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     if (_name.text.trim().isEmpty) return;
+    final email = _email.text.trim().toLowerCase();
     setState(() => _busy = true);
     try {
       await ref.read(repoProvider).teamAdmin({
@@ -672,6 +680,7 @@ class _EditMemberSheetState extends ConsumerState<_EditMemberSheet> {
         'name': _name.text.trim(),
         'job_title': _job.text.trim(),
         'phone': _phone.text.trim(),
+        if (email.isNotEmpty && email != (widget.m.email ?? '')) 'email': email,
       });
       ref.invalidate(teamProvider);
       ref.invalidate(profileProvider);
@@ -703,6 +712,13 @@ class _EditMemberSheetState extends ConsumerState<_EditMemberSheet> {
               keyboardType: TextInputType.phone,
               textDirection: TextDirection.ltr,
               decoration: const InputDecoration(labelText: 'الجوال'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              textDirection: TextDirection.ltr,
+              decoration: const InputDecoration(labelText: 'البريد الإلكتروني (للدخول)'),
             ),
             const SizedBox(height: 16),
             FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'جارٍ الحفظ…' : 'حفظ')),

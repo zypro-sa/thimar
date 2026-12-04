@@ -19,6 +19,7 @@ import 'package:thimar/features/owner/investors_screen.dart';
 import 'package:thimar/features/owner/owner_home_screen.dart';
 import 'package:thimar/features/owner/payments_screen.dart';
 import 'package:thimar/features/owner/reports_screen.dart';
+import 'package:thimar/features/profile/profile_screen.dart';
 import 'package:thimar/features/team/team_screen.dart';
 
 final _now = DateTime.now();
@@ -59,7 +60,7 @@ final _payments = [
 ];
 
 List<Override> _overrides({bool owner = true}) => [
-      profileProvider.overrideWith((ref) async => Profile(id: 'u0', role: owner ? 'owner' : 'investor', fullName: 'المالك')),
+      profileProvider.overrideWith((ref) async => Profile(id: 'u0', role: owner ? 'owner' : 'investor', fullName: 'المالك', email: 'info@afnaar.sa')),
       investorsProvider.overrideWith((ref) async => _investors),
       investorProvider.overrideWith((ref, id) async => _investors.firstWhere((i) => i.id == id)),
       myInvestorProvider.overrideWith((ref) async => _investors.first),
@@ -133,6 +134,8 @@ void main() {
     'الإشعارات': (const NotificationsScreen(), true),
     'إعدادات الإشعارات (المالك)': (const NotificationSettingsScreen(), true),
     'إعدادات الإشعارات (المساهم)': (const NotificationSettingsScreen(), false),
+    'الملف الشخصي (المالك)': (const ProfileScreen(), true),
+    'الملف الشخصي (المساهم)': (const ProfileScreen(), false),
     'الفريق': (const TeamScreen(), true),
     'عضو (مدير مخصص)': (const MemberScreen(userId: 'u2'), true),
     'عضو (المالك)': (const MemberScreen(userId: 'u0'), true),
