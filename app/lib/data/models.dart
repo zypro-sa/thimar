@@ -141,12 +141,14 @@ class Payment {
     this.reference,
     this.notes,
     this.investorName,
+    this.receiptPath,
   });
 
   final String id, contributionId, kind, method;
   final double amount;
   final DateTime paidOn;
-  final String? reference, notes, investorName;
+  final String? reference, notes, investorName, receiptPath;
+  bool get hasReceipt => receiptPath != null;
 
   static const kinds = {
     'return': 'دفعة عائد',
@@ -176,6 +178,7 @@ class Payment {
       reference: m['reference'] as String?,
       notes: m['notes'] as String?,
       investorName: inv?['full_name'] as String?,
+      receiptPath: m['receipt_path'] as String?,
     );
   }
 }
@@ -189,4 +192,79 @@ class Totals {
   final double amount, totalDue, paid;
   double get remaining => totalDue - paid;
   double get progress => totalDue <= 0 ? 0 : (paid / totalDue).clamp(0, 1).toDouble();
+}
+
+/// إشعار داخل التطبيق
+class AppNotification {
+  AppNotification({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.createdAt,
+    this.body,
+    this.url,
+    this.readAt,
+  });
+
+  final String id, kind, title;
+  final String? body, url;
+  final DateTime createdAt;
+  final DateTime? readAt;
+  bool get isRead => readAt != null;
+
+  factory AppNotification.fromMap(Map<String, dynamic> m) => AppNotification(
+        id: m['id'] as String,
+        kind: m['kind'] as String,
+        title: m['title'] as String,
+        body: m['body'] as String?,
+        url: m['url'] as String?,
+        createdAt: DateTime.parse(m['created_at'] as String).toLocal(),
+        readAt: m['read_at'] == null ? null : DateTime.parse(m['read_at'] as String).toLocal(),
+      );
+}
+
+/// إعدادات التنبيهات (يتحكم بها المالك)
+class NotificationSettings {
+  NotificationSettings({
+    required this.remindDays,
+    required this.notifyOwner,
+    required this.notifyInvestor,
+    required this.notifyOnPayment,
+    required this.overdueReminders,
+  });
+
+  final List<int> remindDays;
+  final bool notifyOwner, notifyInvestor, notifyOnPayment, overdueReminders;
+
+  factory NotificationSettings.fromMap(Map<String, dynamic> m) => NotificationSettings(
+        remindDays: ((m['remind_days'] as List?) ?? const []).map((e) => (e as num).toInt()).toList()..sort((a, b) => b.compareTo(a)),
+        notifyOwner: m['notify_owner'] as bool? ?? true,
+        notifyInvestor: m['notify_investor'] as bool? ?? true,
+        notifyOnPayment: m['notify_on_payment'] as bool? ?? true,
+        overdueReminders: m['overdue_reminders'] as bool? ?? true,
+      );
+
+  NotificationSettings copyWith({
+    List<int>? remindDays,
+    bool? notifyOwner,
+    bool? notifyInvestor,
+    bool? notifyOnPayment,
+    bool? overdueReminders,
+  }) =>
+      NotificationSettings(
+        remindDays: remindDays ?? this.remindDays,
+        notifyOwner: notifyOwner ?? this.notifyOwner,
+        notifyInvestor: notifyInvestor ?? this.notifyInvestor,
+        notifyOnPayment: notifyOnPayment ?? this.notifyOnPayment,
+        overdueReminders: overdueReminders ?? this.overdueReminders,
+      );
+
+  Map<String, dynamic> toMap() => {
+        'remind_days': remindDays,
+        'notify_owner': notifyOwner,
+        'notify_investor': notifyInvestor,
+        'notify_on_payment': notifyOnPayment,
+        'overdue_reminders': overdueReminders,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      };
 }

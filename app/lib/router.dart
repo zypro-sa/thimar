@@ -9,6 +9,8 @@ import 'features/app_shell.dart';
 import 'features/auth/login_screen.dart';
 import 'features/contribution/contribution_detail_screen.dart';
 import 'features/home_gate.dart';
+import 'features/notifications/notification_settings_screen.dart';
+import 'features/notifications/notifications_screen.dart';
 import 'features/owner/contribution_form_screen.dart';
 import 'features/owner/investor_form_screen.dart';
 import 'features/owner/investor_profile_screen.dart';
@@ -72,6 +74,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/reports', pageBuilder: (_, s) => _tab(s, const OwnerOnly(child: ReportsScreen()))),
           GoRoute(path: '/more', pageBuilder: (_, s) => _tab(s, const SettingsScreen(embedded: true))),
           // الصفحات الفرعية
+          GoRoute(path: '/notifications', builder: (_, __) => const NotificationsScreen()),
+          GoRoute(path: '/more/notifications', builder: (_, __) => const NotificationSettingsScreen()),
           GoRoute(path: '/investors/new', builder: (_, __) => const OwnerOnly(child: InvestorFormScreen())),
           GoRoute(
             path: '/investors/:id',

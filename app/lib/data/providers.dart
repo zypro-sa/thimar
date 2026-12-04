@@ -78,6 +78,26 @@ final allPaymentsProvider = FutureProvider<List<Payment>>((ref) {
   return ref.watch(repoProvider).payments();
 });
 
+/// الإشعارات (تتحدث مباشرة عند وصول إشعار جديد)
+final notificationsProvider = StreamProvider<List<AppNotification>>((ref) {
+  ref.watch(sessionUserProvider);
+  return ref.watch(repoProvider).notificationsStream();
+});
+
+final unreadCountProvider = Provider<int>(
+  (ref) => ref.watch(notificationsProvider).valueOrNull?.where((n) => !n.isRead).length ?? 0,
+);
+
+final notificationSettingsProvider = FutureProvider<NotificationSettings>((ref) {
+  ref.watch(sessionUserProvider);
+  return ref.watch(repoProvider).notificationSettings();
+});
+
+final vapidKeyProvider = FutureProvider<String?>((ref) {
+  ref.watch(sessionUserProvider);
+  return ref.watch(repoProvider).vapidPublicKey();
+});
+
 /// يحدّث كل البيانات بعد أي إضافة أو تعديل
 void refreshAll(WidgetRef ref) {
   ref.invalidate(investorsProvider);

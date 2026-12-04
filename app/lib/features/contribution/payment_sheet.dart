@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../widgets/common.dart';
+import 'proof.dart';
 
 Future<void> showPaymentSheet(BuildContext context, Contribution c) => showModalBottomSheet<void>(
       context: context,
@@ -34,6 +35,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   String _method = 'bank_transfer';
   DateTime _date = DateTime.now();
   bool _busy = false;
+  PickedProof? _proof;
 
   @override
   void dispose() {
@@ -67,6 +69,14 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     final amount = _kind == 'reversal' ? -_value.abs() : _value;
     setState(() => _busy = true);
     try {
+      String? receiptPath;
+      if (_proof != null) {
+        receiptPath = await ref.read(repoProvider).uploadProof(
+              contributionId: widget.c.id,
+              bytes: _proof!.bytes,
+              fileName: _proof!.name,
+            );
+      }
       await ref.read(repoProvider).addPayment(
             contributionId: widget.c.id,
             amount: amount,
@@ -75,6 +85,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             method: _method,
             reference: _reference.text,
             notes: _notes.text,
+            receiptPath: receiptPath,
           );
       if (_kind == 'final' || widget.c.remaining - amount <= 0) {
         await ref.read(repoProvider).setContributionStatus(widget.c.id, 'completed');
@@ -171,6 +182,23 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             ),
             const SizedBox(height: 12),
             TextFormField(controller: _notes, decoration: const InputDecoration(labelText: 'ملاحظات (اختياري)')),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      final f = await pickProof(context);
+                      if (f != null) setState(() => _proof = f);
+                    },
+              icon: Icon(_proof == null ? Icons.attach_file : Icons.check_circle_outline,
+                  color: _proof == null ? null : p.success),
+              label: Text(
+                _proof == null ? 'إرفاق إثبات السداد (اختياري)' : _proof!.name,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (_proof != null)
+              TextButton(onPressed: () => setState(() => _proof = null), child: const Text('إزالة الملف')),
             const SizedBox(height: 18),
             FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'جارٍ الحفظ…' : 'حفظ الدفعة')),
           ],

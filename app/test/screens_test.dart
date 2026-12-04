@@ -10,6 +10,8 @@ import 'package:thimar/data/models.dart';
 import 'package:thimar/data/providers.dart';
 import 'package:thimar/features/contribution/contribution_detail_screen.dart';
 import 'package:thimar/features/investor/portfolio_screen.dart';
+import 'package:thimar/features/notifications/notification_settings_screen.dart';
+import 'package:thimar/features/notifications/notifications_screen.dart';
 import 'package:thimar/features/owner/contribution_form_screen.dart';
 import 'package:thimar/features/owner/investor_form_screen.dart';
 import 'package:thimar/features/owner/investor_profile_screen.dart';
@@ -50,7 +52,7 @@ final _payments = [
   Payment(id: 'p1', contributionId: '1', amount: 7000, paidOn: _now, kind: 'return', method: 'bank_transfer',
       investorName: 'محمد عبدالله الأحمد'),
   Payment(id: 'p2', contributionId: '1', amount: 21000, paidOn: _now, kind: 'partial', method: 'cash',
-      investorName: 'محمد عبدالله الأحمد'),
+      investorName: 'محمد عبدالله الأحمد', receiptPath: '1/proof.jpg', reference: 'TRX-55821'),
   Payment(id: 'p3', contributionId: '2', amount: -500, paidOn: _now, kind: 'reversal', method: 'other',
       investorName: 'عبدالرحمن سالم'),
 ];
@@ -66,7 +68,19 @@ List<Override> _overrides({bool owner = true}) => [
       paymentsProvider.overrideWith((ref, id) async => _payments.where((p) => p.contributionId == id).toList()),
       recentPaymentsProvider.overrideWith((ref) async => _payments),
       allPaymentsProvider.overrideWith((ref) async => _payments),
+      notificationsProvider.overrideWith((ref) => Stream.value(_notifications)),
+      notificationSettingsProvider.overrideWith((ref) async => NotificationSettings(
+          remindDays: [30, 7, 1], notifyOwner: true, notifyInvestor: true, notifyOnPayment: true, overdueReminders: true)),
+      vapidKeyProvider.overrideWith((ref) async => 'test-key'),
     ];
+
+final _notifications = [
+  AppNotification(id: 'n1', kind: 'due', title: 'استحقاق بعد 30 يوماً: محمد عبدالله الأحمد',
+      body: 'المبلغ المتبقي 84,000 ر.س · تاريخ الاستحقاق 10/01/2027', url: '/contributions/1', createdAt: _now),
+  AppNotification(id: 'n2', kind: 'payment', title: 'تم تسجيل دفعة لك', body: 'دفعة عائد بمبلغ 7,000 ر.س',
+      url: '/contributions/1', createdAt: _now.subtract(const Duration(days: 2)), readAt: _now),
+  AppNotification(id: 'n3', kind: 'overdue', title: 'متأخر 7 يوماً: فهد ناصر', createdAt: _now.subtract(const Duration(days: 9))),
+];
 
 Future<void> _pump(WidgetTester tester, Widget screen, {bool dark = false, bool owner = true}) async {
   tester.view.physicalSize = const Size(390 * 3, 844 * 3);
@@ -106,6 +120,9 @@ void main() {
     'مساهمة جديدة': (const ContributionFormScreen(investorId: 'a'), true),
     'مساهم جديد': (const InvestorFormScreen(), true),
     'تعديل مساهم': (const InvestorFormScreen(investorId: 'a'), true),
+    'الإشعارات': (const NotificationsScreen(), true),
+    'إعدادات الإشعارات (المالك)': (const NotificationSettingsScreen(), true),
+    'إعدادات الإشعارات (المساهم)': (const NotificationSettingsScreen(), false),
     'محفظتي (المساهم)': (const PortfolioScreen(), false),
     'تفاصيل المساهمة (المساهم)': (const ContributionDetailScreen(contributionId: '1'), false),
   };
@@ -134,6 +151,16 @@ void main() {
     await tester.tap(find.text('سداد نهائي'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('حفظ الدفعة'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('تفاصيل دفعة لها إثبات', (tester) async {
+    await _pump(tester, const ContributionDetailScreen(contributionId: '1'));
+    await tester.scrollUntilVisible(find.text('سداد جزئي'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('سداد جزئي').first);
+    await tester.pumpAndSettle();
+    expect(find.text('عرض إثبات السداد'), findsOneWidget);
+    expect(find.text('TRX-55821'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

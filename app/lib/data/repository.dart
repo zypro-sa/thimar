@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/format.dart';
@@ -144,6 +147,7 @@ class Repository {
     required String method,
     String? reference,
     String? notes,
+    String? receiptPath,
   }) async {
     String? clean(String? v) => (v == null || v.trim().isEmpty) ? null : v.trim();
     await _db.from('payments').insert({
@@ -154,6 +158,93 @@ class Repository {
       'method': method,
       'reference': clean(reference),
       'notes': clean(notes),
+      'receipt_path': receiptPath,
     });
   }
+
+  // ---------- إثبات السداد ----------
+  static const _proofBucket = 'payment-proofs';
+
+  /// يرفع ملف الإثبات ويعيد مساره داخل التخزين
+  Future<String> uploadProof({
+    required String contributionId,
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    final ext = fileName.contains('.') ? fileName.split('.').last.toLowerCase() : 'bin';
+    final type = switch (ext) {
+      'pdf' => 'application/pdf',
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      'heic' => 'image/heic',
+      _ => 'image/jpeg',
+    };
+    final path = '$contributionId/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await _db.storage.from(_proofBucket).uploadBinary(path, bytes, fileOptions: FileOptions(contentType: type));
+    return path;
+  }
+
+  /// رابط مؤقت (10 دقائق) لعرض الإثبات
+  Future<String> proofUrl(String path) => _db.storage.from(_proofBucket).createSignedUrl(path, 600);
+
+  /// إرفاق إثبات لدفعة مسجلة مسبقاً
+  Future<void> setPaymentProof(String paymentId, String path) =>
+      _db.from('payments').update({'receipt_path': path}).eq('id', paymentId);
+
+  // ---------- الإشعارات ----------
+  Stream<List<AppNotification>> notificationsStream() {
+    final id = userId;
+    if (id == null) return Stream.value(const []);
+    return _db
+        .from('notifications')
+        .stream(primaryKey: ['id'])
+        .eq('user_id', id)
+        .order('created_at', ascending: false)
+        .limit(100)
+        .map((rows) => rows.map(AppNotification.fromMap).toList());
+  }
+
+  Future<void> markRead(String id) =>
+      _db.from('notifications').update({'read_at': DateTime.now().toUtc().toIso8601String()}).eq('id', id);
+
+  Future<void> markAllRead() async {
+    final id = userId;
+    if (id == null) return;
+    await _db
+        .from('notifications')
+        .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+        .eq('user_id', id)
+        .isFilter('read_at', null);
+  }
+
+  Future<NotificationSettings> notificationSettings() async =>
+      NotificationSettings.fromMap(await _db.from('notification_settings').select().eq('id', 1).single());
+
+  Future<void> saveNotificationSettings(NotificationSettings s) =>
+      _db.from('notification_settings').update(s.toMap()).eq('id', 1);
+
+  Future<String?> vapidPublicKey() async {
+    final m = await _db.from('app_config').select('value').eq('key', 'vapid_public').maybeSingle();
+    return m?['value'] as String?;
+  }
+
+  /// حفظ اشتراك هذا الجهاز في إشعارات الجوال
+  Future<void> savePushSubscription(String subscriptionJson, {String? userAgent}) async {
+    final id = userId;
+    if (id == null) return;
+    final m = jsonDecodeMap(subscriptionJson);
+    final keys = (m['keys'] as Map?) ?? const {};
+    await _db.from('push_subscriptions').upsert({
+      'user_id': id,
+      'endpoint': m['endpoint'],
+      'p256dh': keys['p256dh'],
+      'auth': keys['auth'],
+      'user_agent': userAgent,
+    }, onConflict: 'endpoint');
+  }
+
+  Future<void> deletePushSubscription(String endpoint) =>
+      _db.from('push_subscriptions').delete().eq('endpoint', endpoint);
 }
+
+Map<String, dynamic> jsonDecodeMap(String s) => (jsonDecode(s) as Map).cast<String, dynamic>();
