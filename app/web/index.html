@@ -30,6 +30,47 @@
       if (s) s.remove();
     });
   </script>
+  <script>
+    // ---- إشعارات الجوال (Web Push) ----
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('push-sw.js').catch(function () {});
+    }
+    function thimarB64ToBytes(s) {
+      var pad = '='.repeat((4 - (s.length % 4)) % 4);
+      var b = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/'));
+      var out = new Uint8Array(b.length);
+      for (var i = 0; i < b.length; i++) out[i] = b.charCodeAt(i);
+      return out;
+    }
+    window.thimarPushSupported = function () {
+      return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    };
+    window.thimarPushPermission = function () {
+      return ('Notification' in window) ? Notification.permission : 'unsupported';
+    };
+    window.thimarPushStandalone = function () {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    };
+    // تُستدعى مباشرة من ضغطة زر (شرط آبل لطلب الإذن)
+    window.thimarPushSubscribe = async function (key) {
+      var perm = await Notification.requestPermission();
+      if (perm !== 'granted') return '';
+      var reg = await navigator.serviceWorker.ready;
+      var sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: thimarB64ToBytes(key) });
+      }
+      return JSON.stringify(sub.toJSON());
+    };
+    window.thimarPushUnsubscribe = async function () {
+      var reg = await navigator.serviceWorker.ready;
+      var sub = await reg.pushManager.getSubscription();
+      if (!sub) return '';
+      var endpoint = sub.endpoint;
+      await sub.unsubscribe();
+      return endpoint;
+    };
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

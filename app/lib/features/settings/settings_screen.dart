@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme.dart';
@@ -50,6 +51,30 @@ class SettingsScreen extends ConsumerWidget {
           ],
           selected: {mode},
           onSelectionChanged: (s) => ref.read(themeModeProvider.notifier).set(s.first),
+        ),
+        const SizedBox(height: 18),
+        const SectionHeader('الإشعارات'),
+        const SizedBox(height: 6),
+        Panel(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            ListTile(
+              leading: const Icon(Icons.notifications_none_rounded),
+              title: const Text('الإشعارات'),
+              subtitle: Text('${ref.watch(unreadCountProvider)} غير مقروء', style: TextStyle(fontSize: 12, color: p.muted)),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: () => context.push('/notifications'),
+            ),
+            Divider(color: p.divider, height: 1),
+            ListTile(
+              leading: const Icon(Icons.tune),
+              title: const Text('إعدادات الإشعارات'),
+              subtitle: Text(isOwner ? 'مواعيد التنبيه قبل الاستحقاق ومن يصله' : 'تفعيل الإشعارات على هذا الجهاز',
+                  style: TextStyle(fontSize: 12, color: p.muted)),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: () => context.push('/more/notifications'),
+            ),
+          ]),
         ),
         const SizedBox(height: 18),
         const SectionHeader('الأمان'),

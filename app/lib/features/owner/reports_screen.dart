@@ -11,6 +11,7 @@ import '../../widgets/async_view.dart';
 import '../../widgets/common.dart';
 import 'owner_home_screen.dart';
 import 'reports_pdf.dart';
+import '../contribution/proof.dart';
 
 const _monthNames = [
   'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
@@ -262,7 +263,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                     child: Column(children: [
                       for (var i = 0; i < f.payments.length; i++)
-                        PaymentRow(f.payments[i], last: i == f.payments.length - 1),
+                        PaymentRow(f.payments[i],
+                            last: i == f.payments.length - 1,
+                            onTap: () => showPaymentDetails(context, f.payments[i])),
                     ]),
                   ),
               ],

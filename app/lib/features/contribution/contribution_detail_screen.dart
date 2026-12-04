@@ -12,6 +12,7 @@ import '../../widgets/async_view.dart';
 import '../../widgets/common.dart';
 import '../owner/owner_home_screen.dart';
 import 'payment_sheet.dart';
+import 'proof.dart';
 
 /// تفاصيل مساهمة: كل الحقول، وكم حصل وكم متبقي، وسجل الدفعات.
 /// المالك يرى أيضاً زر تسجيل دفعة وخيارات الحالة.
@@ -91,7 +92,9 @@ class ContributionDetailScreen extends ConsumerWidget {
                       Panel(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                         child: Column(children: [
-                          for (var i = 0; i < list.length; i++) PaymentRow(list[i], last: i == list.length - 1),
+                          for (var i = 0; i < list.length; i++)
+                            PaymentRow(list[i],
+                                last: i == list.length - 1, onTap: () => showPaymentDetails(context, list[i])),
                         ]),
                       ),
                   ]);

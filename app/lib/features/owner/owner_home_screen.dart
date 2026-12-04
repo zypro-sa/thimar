@@ -169,16 +169,17 @@ class ContributionTile extends StatelessWidget {
 
 /// صف دفعة
 class PaymentRow extends StatelessWidget {
-  const PaymentRow(this.pay, {super.key, this.showName = false, this.last = false});
+  const PaymentRow(this.pay, {super.key, this.showName = false, this.last = false, this.onTap});
   final Payment pay;
   final bool showName, last;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final negative = pay.amount < 0;
     return InkWell(
-      onTap: () => context.push('/contributions/${pay.contributionId}'),
+      onTap: onTap ?? () => context.push('/contributions/${pay.contributionId}'),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: p.divider))),
@@ -191,6 +192,10 @@ class PaymentRow extends StatelessWidget {
                   style: TextStyle(fontSize: 12, color: p.muted)),
             ]),
           ),
+          if (pay.hasReceipt) ...[
+            Icon(Icons.attach_file, size: 16, color: p.muted, semanticLabel: 'مرفق إثبات'),
+            const SizedBox(width: 4),
+          ],
           Text(
             '${negative ? '−' : '+'} ${money(pay.amount.abs())}',
             textDirection: TextDirection.ltr,
