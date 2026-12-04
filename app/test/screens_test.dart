@@ -156,6 +156,7 @@ void main() {
 
   testWidgets('تفاصيل دفعة لها إثبات', (tester) async {
     await _pump(tester, const ContributionDetailScreen(contributionId: '1'));
+    await tester.scrollUntilVisible(find.text('سداد جزئي'), 300, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('سداد جزئي').first);
     await tester.pumpAndSettle();
     expect(find.text('عرض إثبات السداد'), findsOneWidget);
