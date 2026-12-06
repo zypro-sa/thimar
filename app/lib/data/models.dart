@@ -84,7 +84,7 @@ class Investor {
 }
 
 /// حالة المساهمة كما تظهر للمستخدم
-enum DueState { active, soon, overdue, completed, cancelled }
+enum DueState { pending, active, soon, overdue, completed, cancelled }
 
 class Contribution {
   Contribution({
@@ -108,6 +108,10 @@ class Contribution {
     this.nextDueAmount,
     this.overdueCount = 0,
     this.installments = 1,
+    this.agreementPath,
+    this.approvedAt,
+    this.approvalNote,
+    this.createdAt,
   });
 
   final String id, investorId, investorName, status;
@@ -122,6 +126,14 @@ class Contribution {
   final DateTime? nextDueDate;
   final double? nextDueAmount;
   final int overdueCount, installments;
+
+  /// الاتفاقية الموقعة والاعتماد
+  final String? agreementPath, approvalNote;
+  final DateTime? approvedAt, createdAt;
+  bool get isPending => status == 'pending';
+
+  /// تُحتسب في الإجماليات (المعتمدة فقط: نشطة أو مكتملة)
+  bool get isCounted => status == 'active' || status == 'completed';
 
   double get remaining => totalDue - paid;
   double get progress => totalDue <= 0 ? 0 : (paid / totalDue).clamp(0, 1).toDouble();
@@ -141,6 +153,7 @@ class Contribution {
 
   DueState state([DateTime? now]) {
     if (status == 'cancelled') return DueState.cancelled;
+    if (status == 'pending') return DueState.pending;
     if (status == 'completed' || remaining <= 0) return DueState.completed;
     if (overdueCount > 0) return DueState.overdue;
     final d = daysToMaturity(now);
@@ -151,6 +164,7 @@ class Contribution {
 
   String stateLabel([DateTime? now]) => switch (state(now)) {
         DueState.cancelled => 'ملغاة',
+        DueState.pending => 'بانتظار الاعتماد',
         DueState.completed => 'مكتملة',
         DueState.overdue => overdueCount > 1 ? '$overdueCount أقساط متأخرة' : daysLabel(daysToMaturity(now)),
         DueState.soon => daysLabel(daysToMaturity(now)),
@@ -200,6 +214,10 @@ class Contribution {
         nextDueAmount: next?['next_due_amount'] == null ? null : _num(next!['next_due_amount']),
         overdueCount: (next?['overdue_count'] as num?)?.toInt() ?? 0,
         installments: (next?['installments'] as num?)?.toInt() ?? 1,
+        agreementPath: m['agreement_path'] as String?,
+        approvedAt: m['approved_at'] == null ? null : DateTime.parse(m['approved_at'] as String).toLocal(),
+        approvalNote: m['approval_note'] as String?,
+        createdAt: m['created_at'] == null ? null : DateTime.parse(m['created_at'] as String).toLocal(),
       );
 }
 
@@ -476,4 +494,34 @@ class NotificationSettings {
         'overdue_reminders': overdueReminders,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       };
+}
+
+/// قالب الاتفاقية: بنود ثابتة ومتغيرات {{...}}
+class AgreementTemplate {
+  AgreementTemplate({required this.title, this.intro, this.clauses = const [], this.closing});
+  final String title;
+  final String? intro, closing;
+  final List<AgreementClause> clauses;
+
+  factory AgreementTemplate.fromMap(Map<String, dynamic> m) => AgreementTemplate(
+        title: m['title'] as String? ?? 'اتفاقية مساهمة',
+        intro: m['intro'] as String?,
+        closing: m['closing'] as String?,
+        clauses: ((m['clauses'] as List?) ?? const [])
+            .map((e) => AgreementClause((e as Map)['title'] as String? ?? '', e['body'] as String? ?? ''))
+            .toList(),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'title': title,
+        'intro': intro,
+        'closing': closing,
+        'clauses': [for (final c in clauses) {'title': c.title, 'body': c.body}],
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      };
+}
+
+class AgreementClause {
+  AgreementClause(this.title, this.body);
+  final String title, body;
 }

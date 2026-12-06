@@ -36,9 +36,9 @@ class PortfolioScreen extends ConsumerWidget {
           }
           return asyncView(contributions, (all) {
             final live = all.where((c) => c.status != 'cancelled').toList();
-            final open = live.where((c) => c.state() != DueState.completed).toList()
+            final open = live.where((c) => c.isCounted && c.state() != DueState.completed).toList()
               ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
-            final t = Totals(live);
+            final t = Totals(live.where((c) => c.isCounted).toList());
             final next = open.isEmpty ? null : open.first;
             final count = live.length;
 

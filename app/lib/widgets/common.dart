@@ -41,6 +41,7 @@ class StatusChip extends StatelessWidget {
       DueState.active => (p.okBg, p.okFg),
       DueState.completed => (p.neutralBg, p.neutralFg),
       DueState.cancelled => (p.neutralBg, p.neutralFg),
+      DueState.pending => (p.soonBg, p.soonFg),
     };
     return StatusChip(label: c.stateLabel(), bg: bg, fg: fg);
   }

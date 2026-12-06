@@ -49,7 +49,7 @@ class InvestorProfileScreen extends ConsumerWidget {
       body: SafeArea(
         child: asyncView(investor, (inv) {
           final list = contributions.valueOrNull ?? const <Contribution>[];
-          final t = Totals(list.where((c) => c.status != 'cancelled').toList());
+          final t = Totals(list.where((c) => c.isCounted).toList());
           return RefreshIndicator(
             onRefresh: () async => refreshAll(ref),
             child: ListView(

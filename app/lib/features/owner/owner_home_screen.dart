@@ -31,7 +31,8 @@ class OwnerHomeScreen extends ConsumerWidget {
       child: RefreshIndicator(
         onRefresh: () async => refreshAll(ref),
         child: asyncView(contributions, (all) {
-          final live = all.where((c) => c.status != 'cancelled').toList();
+          final live = all.where((c) => c.isCounted).toList();
+          final pending = all.where((c) => c.isPending).toList();
           final open = live.where((c) => c.state() != DueState.completed).toList();
           final t = Totals(open);
           final due = open.where((c) => c.state() == DueState.soon || c.state() == DueState.overdue).toList()
@@ -79,6 +80,15 @@ class OwnerHomeScreen extends ConsumerWidget {
                 const SizedBox(width: 10),
                 Expanded(child: _Stat(value: '${due.length}', label: 'تستحق خلال 30 يوماً', highlight: due.isNotEmpty)),
               ]),
+              if (pending.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                SectionHeader('بانتظار الاعتماد (${pending.length})'),
+                const SizedBox(height: 6),
+                for (final c in pending.take(5)) ...[
+                  ContributionTile(c),
+                  const SizedBox(height: 10),
+                ],
+              ],
               const SizedBox(height: 18),
               const SectionHeader('استحقاقات قريبة'),
               const SizedBox(height: 6),

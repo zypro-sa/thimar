@@ -121,6 +121,11 @@ final openScheduleProvider = FutureProvider<List<ScheduleItem>>((ref) {
   return ref.watch(repoProvider).allSchedule();
 });
 
+final agreementTemplateProvider = FutureProvider<AgreementTemplate>((ref) {
+  ref.watch(sessionUserProvider);
+  return ref.watch(repoProvider).agreementTemplate();
+});
+
 /// يحدّث كل البيانات بعد أي إضافة أو تعديل
 void refreshAll(WidgetRef ref) {
   ref.invalidate(investorsProvider);
