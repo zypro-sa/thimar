@@ -104,23 +104,27 @@ class Repository {
     };
   }
 
+  Future<Map<String, Map<String, dynamic>>> _nextDueMap() async {
+    final rows = await _db.from('contribution_next_due').select();
+    return {for (final r in rows) r['contribution_id'] as String: r};
+  }
+
   Future<List<Contribution>> contributions({String? investorId}) async {
     var q = _db.from('contributions').select('*, investors(full_name)');
     if (investorId != null) q = q.eq('investor_id', investorId);
     final paidFuture = _paidMap();
+    final nextFuture = _nextDueMap();
     final List<Map<String, dynamic>> rows = await q.order('maturity_date');
     final paid = await paidFuture;
-    return rows.map((m) => Contribution.fromMap(m, paid: paid[m['id']] ?? 0)).toList();
+    final next = await nextFuture;
+    return rows.map((m) => Contribution.fromMap(m, paid: paid[m['id']] ?? 0, next: next[m['id']])).toList();
   }
 
   Future<Contribution> contribution(String id) async {
     final m = await _db.from('contributions').select('*, investors(full_name)').eq('id', id).single();
-    final b = await _db
-        .from('contribution_balances')
-        .select('paid')
-        .eq('contribution_id', id)
-        .maybeSingle();
-    return Contribution.fromMap(m, paid: b == null ? 0 : double.parse(b['paid'].toString()));
+    final b = await _db.from('contribution_balances').select('paid').eq('contribution_id', id).maybeSingle();
+    final n = await _db.from('contribution_next_due').select().eq('contribution_id', id).maybeSingle();
+    return Contribution.fromMap(m, paid: b == null ? 0 : double.parse(b['paid'].toString()), next: n);
   }
 
   Future<String> addContribution({
@@ -130,6 +134,10 @@ class Repository {
     required double returnRate,
     required int durationMonths,
     String? notes,
+    String frequency = 'maturity',
+    String method = 'periodic_return',
+    DateTime? firstDueDate,
+    List<ScheduleItem>? customSchedule,
   }) async {
     final m = await _db
         .from('contributions')
@@ -140,11 +148,56 @@ class Repository {
           'return_rate': returnRate,
           'duration_months': durationMonths,
           'notes': (notes == null || notes.trim().isEmpty) ? null : notes.trim(),
+          'payment_frequency': frequency,
+          'payout_method': method,
+          'first_due_date': firstDueDate == null ? null : isoDate(firstDueDate),
         })
         .select('id')
         .single();
-    return m['id'] as String;
+    final id = m['id'] as String;
+    if (frequency == 'custom' && customSchedule != null) await saveCustomSchedule(id, customSchedule);
+    return id;
   }
+
+  // ---------- جدول الدفعات ----------
+  Future<List<ScheduleItem>> schedule(String contributionId) async {
+    final rows = await _db.from('schedule_status').select().eq('contribution_id', contributionId).order('seq');
+    return rows.map(ScheduleItem.fromMap).toList();
+  }
+
+  Future<List<ScheduleItem>> allSchedule() async {
+    final rows = await _db.from('schedule_status').select().neq('status', 'paid').order('due_date');
+    return rows.map(ScheduleItem.fromMap).toList();
+  }
+
+  /// يستبدل جدول المساهمة بجدول يدوي
+  Future<void> saveCustomSchedule(String contributionId, List<ScheduleItem> items) async {
+    await _db.from('payment_schedule').delete().eq('contribution_id', contributionId);
+    final sorted = List.of(items)..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+    await _db.from('payment_schedule').insert([
+      for (var i = 0; i < sorted.length; i++)
+        {
+          'contribution_id': contributionId,
+          'seq': i + 1,
+          'due_date': isoDate(sorted[i].dueDate),
+          'amount': sorted[i].amount,
+          'principal_part': sorted[i].principalPart,
+          'return_part': sorted[i].returnPart,
+        },
+    ]);
+  }
+
+  Future<void> updateScheduleItem(String id, {required DateTime dueDate, required double amount}) =>
+      _db.from('payment_schedule').update({'due_date': isoDate(dueDate), 'amount': amount}).eq('id', id);
+
+  /// تغيير طريقة السداد (قبل تسجيل أي دفعة)، فيُعاد توليد الجدول تلقائياً
+  Future<void> changeScheduleSettings(String contributionId,
+          {required String frequency, required String method, DateTime? firstDueDate}) =>
+      _db.from('contributions').update({
+        'payment_frequency': frequency,
+        'payout_method': method,
+        'first_due_date': firstDueDate == null ? null : isoDate(firstDueDate),
+      }).eq('id', contributionId);
 
   Future<void> setContributionStatus(String id, String status) =>
       _db.from('contributions').update({'status': status}).eq('id', id);

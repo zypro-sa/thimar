@@ -14,6 +14,7 @@ import '../../widgets/common.dart';
 import '../owner/owner_home_screen.dart';
 import 'payment_sheet.dart';
 import 'proof.dart';
+import 'schedule_widgets.dart';
 
 /// تفاصيل مساهمة: كل الحقول، وكم حصل وكم متبقي، وسجل الدفعات.
 /// المالك يرى أيضاً زر تسجيل دفعة وخيارات الحالة.
@@ -29,6 +30,7 @@ class ContributionDetailScreen extends ConsumerWidget {
     final canInvestors = ref.watch(canProvider(Perm.investorsView));
     final contribution = ref.watch(contributionProvider(contributionId));
     final payments = ref.watch(paymentsProvider(contributionId));
+    final schedule = ref.watch(scheduleProvider(contributionId));
 
     return Scaffold(
       appBar: AppBar(
@@ -80,10 +82,54 @@ class ContributionDetailScreen extends ConsumerWidget {
                     InfoRow('مدة المساهمة', months(c.durationMonths)),
                     InfoRow('تاريخ الاستحقاق', date(c.maturityDate)),
                     InfoRow('قيمة العائد', '${money(c.returnAmount)} ر.س'),
-                    InfoRow('الإجمالي المستحق', '${money(c.totalDue)} ر.س', last: c.notes == null),
+                    InfoRow('الإجمالي المستحق', '${money(c.totalDue)} ر.س'),
+                    InfoRow('طريقة السداد', c.scheduleLabel, last: c.notes == null),
                     if (c.notes != null) InfoRow('ملاحظات', c.notes!, last: true),
                   ]),
                 ),
+                const SizedBox(height: 18),
+                Row(children: [
+                  const Expanded(child: SectionHeader('جدول الدفعات')),
+                  if (canEdit && (payments.valueOrNull?.isEmpty ?? false))
+                    TextButton.icon(
+                      onPressed: () => showScheduleSettings(context, c),
+                      icon: const Icon(Icons.tune, size: 18),
+                      label: const Text('تغيير'),
+                    ),
+                ]),
+                if (c.remaining > 0 && c.status == 'active') ...[
+                  Panel(
+                    color: c.overdueCount > 0 ? p.dangerBg : p.avatarBg,
+                    borderColor: c.overdueCount > 0 ? p.dangerBg : p.avatarBg,
+                    child: Row(children: [
+                      Icon(c.overdueCount > 0 ? Icons.warning_amber_rounded : Icons.event_available_outlined,
+                          color: c.overdueCount > 0 ? p.dangerFg : p.primary),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          c.overdueCount > 0
+                              ? '${c.overdueCount == 1 ? 'قسط متأخر' : '${c.overdueCount} أقساط متأخرة'} · المستحق الآن ${money(c.dueAmount)} ر.س'
+                              : 'الدفعة القادمة: ${money(c.dueAmount)} ر.س في ${date(c.dueDate)}',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700, color: c.overdueCount > 0 ? p.dangerFg : p.primary),
+                        ),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                asyncView(
+                  schedule,
+                  (items) => items.isEmpty
+                      ? Panel(child: Text('لا يوجد جدول دفعات', style: TextStyle(color: p.muted)))
+                      : ScheduleTable(items, onTap: canEdit ? (it) => editInstallment(context, ref, it) : null),
+                ),
+                if (canEdit && (schedule.valueOrNull?.length ?? 0) > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('اضغط على أي قسط لتعديل تاريخه أو مبلغه.',
+                        style: TextStyle(fontSize: 11.5, color: p.muted)),
+                  ),
                 const SizedBox(height: 18),
                 asyncView(payments, (list) {
                   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -224,6 +270,163 @@ class _StatusMenu extends ConsumerWidget {
         if (c.status != 'active') const PopupMenuItem(value: 'active', child: Text('إعادة فتح')),
         if (c.status != 'cancelled') const PopupMenuItem(value: 'cancelled', child: Text('إلغاء المساهمة')),
       ],
+    );
+  }
+}
+
+
+/// تعديل تاريخ قسط أو مبلغه
+Future<void> editInstallment(BuildContext context, WidgetRef ref, ScheduleItem it) async {
+  if (it.id == null) return;
+  final amount = TextEditingController(text: it.amount.toStringAsFixed(2));
+  var due = it.dueDate;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => AlertDialog(
+        title: Text('القسط ${it.seq}'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          InkWell(
+            onTap: () async {
+              final d = await showDatePicker(
+                  context: ctx, initialDate: due, firstDate: DateTime(2015), lastDate: DateTime(2100));
+              if (d != null) set(() => due = d);
+            },
+            child: InputDecorator(
+              decoration: const InputDecoration(labelText: 'تاريخ الاستحقاق'),
+              child: Text(date(due)),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: amount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            textDirection: TextDirection.ltr,
+            decoration: const InputDecoration(labelText: 'المبلغ (ر.س)'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(90, 44)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    ),
+  );
+  final value = double.tryParse(amount.text.replaceAll(',', '').trim()) ?? 0;
+  amount.dispose();
+  if (ok != true || value <= 0) return;
+  try {
+    await ref.read(repoProvider).updateScheduleItem(it.id!, dueDate: due, amount: value);
+    refreshAll(ref);
+  } catch (_) {
+    if (context.mounted) showMessage(context, 'تعذّر حفظ القسط', error: true);
+  }
+}
+
+/// تغيير طريقة السداد (قبل تسجيل أي دفعة) فيُعاد توليد الجدول
+Future<void> showScheduleSettings(BuildContext context, Contribution c) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _ScheduleSettingsSheet(c),
+    );
+
+class _ScheduleSettingsSheet extends ConsumerStatefulWidget {
+  const _ScheduleSettingsSheet(this.c);
+  final Contribution c;
+
+  @override
+  ConsumerState<_ScheduleSettingsSheet> createState() => _ScheduleSettingsSheetState();
+}
+
+class _ScheduleSettingsSheetState extends ConsumerState<_ScheduleSettingsSheet> {
+  late String _frequency = widget.c.paymentFrequency == 'custom' ? 'maturity' : widget.c.paymentFrequency;
+  late String _method = widget.c.payoutMethod;
+  late DateTime? _firstDue = widget.c.firstDueDate;
+  bool _busy = false;
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(repoProvider).changeScheduleSettings(widget.c.id,
+          frequency: _frequency, method: _method, firstDueDate: _frequency == 'maturity' ? null : _firstDue);
+      refreshAll(ref);
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) showMessage(context, 'تعذّر الحفظ', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final c = widget.c;
+    final preview = ScheduleCalc.build(
+      amount: c.amount,
+      rate: c.returnRate,
+      start: c.startDate,
+      months: c.durationMonths,
+      frequency: _frequency,
+      method: _method,
+      firstDue: _frequency == 'maturity' ? null : _firstDue,
+    );
+    Widget chip(String label, bool on, VoidCallback tap) => ChoiceChip(
+          label: Text(label),
+          selected: on,
+          showCheckmark: false,
+          onSelected: (_) => tap(),
+          selectedColor: p.hero,
+          backgroundColor: p.surface,
+          side: BorderSide(color: on ? p.hero : p.border),
+          labelStyle: TextStyle(fontWeight: FontWeight.w600, color: on ? Colors.white : p.neutralFg),
+        );
+    return SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        children: [
+          const Text('طريقة السداد', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final e in Contribution.frequencies.entries)
+              if (e.key != 'custom')
+                chip(e.key == 'maturity' ? 'عند الاستحقاق' : e.value, _frequency == e.key,
+                    () => setState(() => _frequency = e.key)),
+          ]),
+          if (_frequency != 'maturity') ...[
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final e in Contribution.methods.entries)
+                chip(e.value, _method == e.key, () => setState(() => _method = e.key)),
+            ]),
+            const SizedBox(height: 12),
+            InkWell(
+              onTap: () async {
+                final d = await showDatePicker(
+                  context: context,
+                  initialDate: _firstDue ?? (preview.isNotEmpty ? preview.first.dueDate : c.startDate),
+                  firstDate: c.startDate,
+                  lastDate: c.maturityDate,
+                );
+                if (d != null) setState(() => _firstDue = d);
+              },
+              child: InputDecorator(
+                decoration: const InputDecoration(labelText: 'تاريخ أول دفعة'),
+                child: Text(date(_firstDue ?? (preview.isNotEmpty ? preview.first.dueDate : c.startDate))),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          ScheduleTable(preview, preview: true, maxRows: 6),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'جارٍ الحفظ…' : 'حفظ الجدول')),
+        ],
+      ),
     );
   }
 }

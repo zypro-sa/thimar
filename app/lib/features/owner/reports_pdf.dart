@@ -36,6 +36,7 @@ Future<Uint8List> buildReportPdf({
   List<Contribution> started = const [],
   Investor? investor,
   String? preparedBy,
+  List<ScheduleItem> schedule = const [],
 }) async {
   final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf'));
   final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/IBMPlexSansArabic-Bold.ttf'));
@@ -47,7 +48,6 @@ Future<Uint8List> buildReportPdf({
   final open = live.where((c) => c.state() != DueState.completed).toList();
   final returns = live.fold<double>(0, (s, c) => s + c.returnAmount);
   final weightedRate = t.amount <= 0 ? 0.0 : live.fold<double>(0, (s, c) => s + c.returnRate * c.amount) / t.amount;
-  final overdue = open.where((c) => c.state() == DueState.overdue).toList();
 
   final doc = pw.Document(
     title: 'تقرير المساهمات - ثمار',
@@ -137,23 +137,34 @@ Future<Uint8List> buildReportPdf({
     ]);
   }
 
-  // ---------- جدول الاستحقاقات ----------
-  final schedule = <(String, List<Contribution>, bool)>[];
-  if (overdue.isNotEmpty) schedule.add(('متأخرة', overdue, true));
+  // ---------- الدفعات القادمة حسب الشهر (من جداول الدفعات) ----------
+  final inst = schedule.isNotEmpty
+      ? (List.of(schedule)..sort((a, b) => a.dueDate.compareTo(b.dueDate)))
+      : [
+          for (final c in open)
+            ScheduleItem(
+              seq: 1,
+              dueDate: c.maturityDate,
+              amount: c.remaining,
+              status: c.state() == DueState.overdue ? 'overdue' : 'upcoming',
+            ),
+        ];
+  final buckets = <(String, List<ScheduleItem>, bool)>[];
+  final instOverdue = inst.where((x) => x.status == 'overdue').toList();
+  final instRest = inst.where((x) => x.status != 'overdue').toList();
+  if (instOverdue.isNotEmpty) buckets.add(('متأخرة', instOverdue, true));
   for (var i = 0; i < 12; i++) {
     final m = DateTime(now.year, now.month + i);
-    final items = open
-        .where((c) => c.state() != DueState.overdue && c.maturityDate.year == m.year && c.maturityDate.month == m.month)
-        .toList();
-    if (items.isNotEmpty) schedule.add(('${_monthNames[m.month - 1]} ${m.year}', items, false));
+    final items = instRest.where((x) => x.dueDate.year == m.year && x.dueDate.month == m.month).toList();
+    if (items.isNotEmpty) buckets.add(('${_monthNames[m.month - 1]} ${m.year}', items, false));
   }
-  final later = open.where((c) => c.maturityDate.isAfter(DateTime(now.year, now.month + 12, 0))).toList();
-  if (later.isNotEmpty) schedule.add(('بعد ذلك', later, false));
-  double sumRemaining(List<Contribution> l) => l.fold<double>(0, (s, c) => s + c.remaining);
-  final maxBucket = schedule.isEmpty ? 0.0 : schedule.map((b) => sumRemaining(b.$2)).reduce((a, b) => a > b ? a : b);
+  final later = instRest.where((x) => x.dueDate.isAfter(DateTime(now.year, now.month + 12, 0))).toList();
+  if (later.isNotEmpty) buckets.add(('بعد ذلك', later, false));
+  double sumRemaining(List<ScheduleItem> l) => l.fold<double>(0, (s, x) => s + x.remaining);
+  final maxBucket = buckets.isEmpty ? 0.0 : buckets.map((b) => sumRemaining(b.$2)).reduce((a, b) => a > b ? a : b);
 
   pw.Widget scheduleTable() {
-    if (schedule.isEmpty) return pw.Text('لا توجد استحقاقات قائمة', style: st(9, color: _muted));
+    if (buckets.isEmpty) return pw.Text('لا توجد دفعات قادمة', style: st(9, color: _muted));
     return pw.Column(children: [
       pw.Container(
         decoration: const pw.BoxDecoration(
@@ -163,12 +174,12 @@ Future<Uint8List> buildReportPdf({
         padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         child: pw.Row(children: [
           pw.Expanded(flex: 3, child: pw.Text('الشهر', style: st(8.5, b: true, color: PdfColors.white))),
-          pw.Expanded(flex: 2, child: pw.Text('عدد المساهمات', style: st(8.5, b: true, color: PdfColors.white))),
+          pw.Expanded(flex: 2, child: pw.Text('عدد الدفعات', style: st(8.5, b: true, color: PdfColors.white))),
           pw.Expanded(flex: 3, child: pw.Text('المبلغ المتبقي', style: st(8.5, b: true, color: PdfColors.white))),
           pw.Expanded(flex: 5, child: pw.SizedBox()),
         ]),
       ),
-      for (var r = 0; r < schedule.length; r++)
+      for (var r = 0; r < buckets.length; r++)
         pw.Container(
           padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           decoration: pw.BoxDecoration(
@@ -178,20 +189,20 @@ Future<Uint8List> buildReportPdf({
           child: pw.Row(children: [
             pw.Expanded(
                 flex: 3,
-                child: pw.Text(schedule[r].$1, style: st(9, b: schedule[r].$3, color: schedule[r].$3 ? _red : _ink))),
-            pw.Expanded(flex: 2, child: pw.Text('${schedule[r].$2.length}', style: st(9))),
-            pw.Expanded(flex: 3, child: pw.Text(money(sumRemaining(schedule[r].$2)), style: st(9, b: true))),
+                child: pw.Text(buckets[r].$1, style: st(9, b: buckets[r].$3, color: buckets[r].$3 ? _red : _ink))),
+            pw.Expanded(flex: 2, child: pw.Text('${buckets[r].$2.length}', style: st(9))),
+            pw.Expanded(flex: 3, child: pw.Text(money(sumRemaining(buckets[r].$2)), style: st(9, b: true))),
             pw.Expanded(
               flex: 5,
               child: pw.LayoutBuilder(builder: (ctx, c) {
-                final w = (c?.maxWidth ?? 100) * (maxBucket <= 0 ? 0 : sumRemaining(schedule[r].$2) / maxBucket);
+                final w = (c?.maxWidth ?? 100) * (maxBucket <= 0 ? 0 : sumRemaining(buckets[r].$2) / maxBucket);
                 return pw.Align(
                   alignment: pw.Alignment.centerRight,
                   child: pw.Container(
                     width: w < 3 ? 3 : w,
                     height: 6,
                     decoration: pw.BoxDecoration(
-                      color: schedule[r].$3 ? _red : _orange,
+                      color: buckets[r].$3 ? _red : _orange,
                       borderRadius: pw.BorderRadius.circular(3),
                     ),
                   ),
@@ -355,12 +366,12 @@ Future<Uint8List> buildReportPdf({
             ['المساهمات المكتملة', '${live.length - open.length}'],
             ['الإجمالي المستحق (رأس المال + العوائد)', '${money(t.totalDue)} ر.س'],
             ['متوسط العائد السنوي (مرجّح بالمبلغ)', '${weightedRate.toStringAsFixed(1)}%'],
-            ['المتأخرات (${overdue.length})', '${money(sumRemaining(overdue))} ر.س'],
+            ['المتأخرات (${instOverdue.length} دفعة)', '${money(sumRemaining(instOverdue))} ر.س'],
           ],
         ),
 
         // الاستحقاقات
-        sectionTitle('جدول الاستحقاقات', 'المبالغ المتبقية حسب شهر الاستحقاق'),
+        sectionTitle('الدفعات القادمة حسب الشهر', 'حسب جداول الدفعات'),
         scheduleTable(),
 
         // الدفعات
@@ -435,6 +446,19 @@ Future<Uint8List> buildReportPdf({
                 money(t.remaining),
               ],
             ),
+          if (inst.isNotEmpty) ...[
+            sectionTitle('الدفعات القادمة', '${inst.length}'),
+            table(
+              headers: ['التاريخ', 'المبلغ', 'المسدد منه', 'المتبقي', 'الحالة'],
+              flex: [3, 3, 3, 3, 3],
+              colors: [null, null, _green, _orangeText, null],
+              rows: [
+                for (final x in inst)
+                  [date(x.dueDate), money(x.amount), money(x.paidAmount), money(x.remaining), x.statusLabel],
+              ],
+              footer: ['المجموع', money(inst.fold<double>(0, (s, x) => s + x.amount)), '', money(sumRemaining(inst)), ''],
+            ),
+          ],
           sectionTitle('سجل الدفعات', periodLabel),
           if (periodPayments.isEmpty)
             pw.Text('لا توجد دفعات في هذه الفترة', style: st(9, color: _muted))

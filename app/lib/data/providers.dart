@@ -109,6 +109,18 @@ final canProvider = Provider.family<bool, String>(
   (ref, key) => ref.watch(profileProvider).valueOrNull?.can(key) ?? false,
 );
 
+/// جدول دفعات مساهمة
+final scheduleProvider = FutureProvider.family<List<ScheduleItem>, String>((ref, id) {
+  ref.watch(sessionUserProvider);
+  return ref.watch(repoProvider).schedule(id);
+});
+
+/// كل الأقساط غير المسددة (للتقارير)
+final openScheduleProvider = FutureProvider<List<ScheduleItem>>((ref) {
+  ref.watch(sessionUserProvider);
+  return ref.watch(repoProvider).allSchedule();
+});
+
 /// يحدّث كل البيانات بعد أي إضافة أو تعديل
 void refreshAll(WidgetRef ref) {
   ref.invalidate(investorsProvider);
@@ -121,4 +133,6 @@ void refreshAll(WidgetRef ref) {
   ref.invalidate(recentPaymentsProvider);
   ref.invalidate(allPaymentsProvider);
   ref.invalidate(teamProvider);
+  ref.invalidate(scheduleProvider);
+  ref.invalidate(openScheduleProvider);
 }

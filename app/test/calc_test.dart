@@ -66,4 +66,59 @@ void main() {
     expect(investor.can(Perm.investorsView), false);
     expect(off.can(Perm.investorsView), false);
   });
+
+  group('جدول الدفعات (يطابق قاعدة البيانات)', () {
+    List<double> amounts(List<ScheduleItem> l) => l.map((e) => e.amount).toList();
+    final start = DateTime(2026, 1, 10);
+
+    test('ربع سنوي: عائد دوري ورأس المال في النهاية', () {
+      final l = ScheduleCalc.build(
+          amount: 100000, rate: 12, start: start, months: 12, frequency: 'quarterly', method: 'periodic_return');
+      expect(amounts(l), [3000, 3000, 3000, 103000]);
+      expect(l.map((e) => e.dueDate).toList(),
+          [DateTime(2026, 4, 10), DateTime(2026, 7, 10), DateTime(2026, 10, 10), DateTime(2027, 1, 10)]);
+      expect(l.last.principalPart, 100000);
+    });
+
+    test('ربع سنوي: أقساط متساوية', () {
+      final l = ScheduleCalc.build(amount: 100000, rate: 12, start: start, months: 12, frequency: 'quarterly', method: 'equal');
+      expect(amounts(l), [28000, 28000, 28000, 28000]);
+      expect(l.first.principalPart, 25000);
+      expect(l.first.returnPart, 3000);
+    });
+
+    test('سنوي لمدة 18 شهراً: القسط الأخير أقصر', () {
+      final l = ScheduleCalc.build(
+          amount: 100000, rate: 12, start: start, months: 18, frequency: 'annual', method: 'periodic_return');
+      expect(amounts(l), [12000, 106000]);
+      expect(l.last.dueDate, DateTime(2027, 7, 10));
+    });
+
+    test('شهري من نهاية الشهر', () {
+      final l = ScheduleCalc.build(
+          amount: 100000, rate: 12, start: DateTime(2026, 1, 31), months: 12, frequency: 'monthly', method: 'periodic_return');
+      expect(l.length, 12);
+      expect(l.first.dueDate, DateTime(2026, 2, 28));
+      expect(l.first.amount, 1000);
+      expect(l.last.amount, 101000);
+    });
+
+    test('تاريخ أول دفعة مخصص', () {
+      final l = ScheduleCalc.build(
+          amount: 100000, rate: 12, start: start, months: 12, frequency: 'quarterly', method: 'periodic_return',
+          firstDue: DateTime(2026, 3, 1));
+      expect(amounts(l), [2000, 3000, 3000, 3000, 101000]);
+      expect(l.last.dueDate, DateTime(2027, 1, 10));
+    });
+
+    test('المجموع يطابق الإجمالي دائماً', () {
+      for (final f in ['monthly', 'quarterly', 'semiannual', 'annual', 'maturity']) {
+        for (final m in ['periodic_return', 'equal']) {
+          final l = ScheduleCalc.build(amount: 77777.77, rate: 9.5, start: start, months: 17, frequency: f, method: m);
+          final total = ContributionCalc(amount: 77777.77, rate: 9.5, start: start, months: 17).total;
+          expect(l.fold<double>(0, (s, e) => s + e.amount), closeTo(total, 0.001), reason: '$f/$m');
+        }
+      }
+    });
+  });
 }

@@ -75,6 +75,7 @@ class _NotificationTile extends ConsumerWidget {
     final p = context.palette;
     final (icon, bg, fg) = switch (n.kind) {
       'due' => (Icons.event_outlined, p.warnBg, p.warnFg),
+      'installment' => (Icons.calendar_month_outlined, p.soonBg, p.soonFg),
       'overdue' => (Icons.warning_amber_rounded, p.dangerBg, p.dangerFg),
       'payment' => (Icons.payments_outlined, p.okBg, p.okFg),
       _ => (Icons.notifications_none_rounded, p.neutralBg, p.neutralFg),
