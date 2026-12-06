@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:thimar/core/theme.dart';
 import 'package:thimar/data/models.dart';
 import 'package:thimar/data/providers.dart';
+import 'package:thimar/features/agreement/template_editor_screen.dart';
 import 'package:thimar/features/contribution/contribution_detail_screen.dart';
 import 'package:thimar/features/investor/portfolio_screen.dart';
 import 'package:thimar/features/notifications/notification_settings_screen.dart';
@@ -25,12 +26,13 @@ import 'package:thimar/features/team/team_screen.dart';
 final _now = DateTime.now();
 
 Contribution _c(String id, String inv, String name, double amount, int months, DateTime start, double paid,
-    {String status = 'active'}) {
+    {String status = 'active', String? agreementPath, String? approvalNote}) {
   final ret = amount * 12 / 100 * months / 12;
   return Contribution(
     id: id, investorId: inv, investorName: name, amount: amount, startDate: start, returnRate: 12,
     durationMonths: months, maturityDate: DateTime(start.year, start.month + months, start.day),
     returnAmount: ret, totalDue: amount + ret, status: status, paid: paid,
+    agreementPath: agreementPath, approvalNote: approvalNote,
     notes: id == '1' ? 'ملاحظة تجريبية طويلة قليلاً للتأكد من التفاف النص داخل الصف' : null,
   );
 }
@@ -48,6 +50,9 @@ final _contributions = [
   _c('3', 'c', 'فهد ناصر', 200000, 24, DateTime(_now.year, _now.month - 6, 15), 24000),
   _c('4', 'a', 'محمد عبدالله الأحمد', 50000, 6, DateTime(_now.year - 1, 1, 1), 53000),
   _c('5', 'b', 'عبدالرحمن سالم', 75000, 12, DateTime(_now.year - 1, _now.month - 2, 1), 0),
+  _c('6', 'c', 'فهد ناصر', 300000, 12, DateTime(_now.year, _now.month, 1), 0, status: 'pending'),
+  _c('7', 'b', 'عبدالرحمن سالم', 80000, 6, DateTime(_now.year, _now.month, 1), 0,
+      status: 'pending', agreementPath: '7/signed.pdf', approvalNote: 'التوقيع غير واضح في الصفحة الثانية'),
 ];
 
 final _payments = [
@@ -76,6 +81,15 @@ List<Override> _overrides({bool owner = true}) => [
       vapidKeyProvider.overrideWith((ref) async => 'test-key'),
       teamProvider.overrideWith((ref) async => _team),
       scheduleProvider.overrideWith((ref, id) async => _schedule.where((x) => x.contributionId == id).toList()),
+      agreementTemplateProvider.overrideWith((ref) async => AgreementTemplate(
+            title: 'اتفاقية مساهمة',
+            intro: 'أبرمت هذه الاتفاقية بتاريخ {{تاريخ_الاتفاقية}} بين {{اسم_المؤسسة}} و{{اسم_المساهم}}.',
+            clauses: [
+              AgreementClause('مبلغ المساهمة', 'يساهم الطرف الثاني بمبلغ {{مبلغ_المساهمة}} ({{مبلغ_المساهمة_كتابة}}).'),
+              AgreementClause('العائد', 'نسبة عائد سنوية {{نسبة_العائد}}.'),
+            ],
+            closing: 'والله ولي التوفيق.',
+          )),
       openScheduleProvider.overrideWith((ref) async => _schedule.where((x) => x.status != 'paid').toList()),
     ];
 
@@ -140,6 +154,9 @@ void main() {
     'ملف مساهم بلا حساب': (const InvestorProfileScreen(investorId: 'b'), true),
     'تفاصيل المساهمة': (const ContributionDetailScreen(contributionId: '1'), true),
     'مساهمة مكتملة': (const ContributionDetailScreen(contributionId: '4'), true),
+    'مساهمة بانتظار الاتفاقية': (const ContributionDetailScreen(contributionId: '6'), true),
+    'مساهمة مرفقة الاتفاقية مع ملاحظة': (const ContributionDetailScreen(contributionId: '7'), true),
+    'قالب الاتفاقية': (const TemplateEditorScreen(), true),
     'مساهمة جديدة': (const ContributionFormScreen(investorId: 'a'), true),
     'مساهم جديد': (const InvestorFormScreen(), true),
     'تعديل مساهم': (const InvestorFormScreen(investorId: 'a'), true),
@@ -237,5 +254,25 @@ void main() {
     expect(find.text('كشف حساب'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-}
 
+  testWidgets('مساهمة معلّقة: خطوات الاعتماد وزر الاعتماد معطّل قبل الإرفاق', (tester) async {
+    await _pump(tester, const ContributionDetailScreen(contributionId: '6'));
+    expect(find.text('بانتظار الاعتماد'), findsWidgets);
+    expect(find.text('إرفاق الاتفاقية الموقعة'), findsOneWidget);
+    final approve = tester.widget<ButtonStyleButton>(
+        find.ancestor(of: find.text('اعتماد'), matching: find.bySubtype<ButtonStyleButton>()).first);
+    expect(approve.onPressed, isNull);
+    expect(find.text('تسجيل دفعة'), findsNothing);
+  });
+
+  testWidgets('محرر القالب: إضافة بند تفعّل الحفظ', (tester) async {
+    await _pump(tester, const TemplateEditorScreen());
+    expect(find.text('البند الأول'), findsOneWidget);
+    expect(find.text('محفوظ'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('إضافة بند'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('إضافة بند'));
+    await tester.pumpAndSettle();
+    expect(find.text('البند الثالث'), findsOneWidget);
+    expect(find.text('حفظ القالب'), findsOneWidget);
+  });
+}

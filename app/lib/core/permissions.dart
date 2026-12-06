@@ -6,6 +6,8 @@ class Perm {
   static const contributionsView = 'contributions.view';
   static const contributionsAdd = 'contributions.add';
   static const contributionsEdit = 'contributions.edit';
+  static const contributionsApprove = 'contributions.approve';
+  static const agreementEdit = 'agreement.edit';
   static const paymentsView = 'payments.view';
   static const paymentsAdd = 'payments.add';
   static const reportsView = 'reports.view';
@@ -16,7 +18,7 @@ class Perm {
 
   static const _manager = {
     investorsView, investorsAdd, investorsEdit,
-    contributionsView, contributionsAdd, contributionsEdit,
+    contributionsView, contributionsAdd, contributionsEdit, contributionsApprove,
     paymentsView, paymentsAdd,
     reportsView, reportsExport,
     teamView,
@@ -52,6 +54,7 @@ class Perm {
       PermItem('view', 'عرض', 'يرى كل المساهمات وأرصدتها والاستحقاقات'),
       PermItem('add', 'إضافة', 'يسجّل مساهمة جديدة'),
       PermItem('edit', 'تعديل الحالة', 'يغلق المساهمة أو يلغيها أو يعيد فتحها'),
+      PermItem('approve', 'اعتماد', 'يعتمد المساهمة بعد إرفاق الاتفاقية الموقعة فتصبح نشطة'),
     ]),
     PermModule('الدفعات', 'payments', [
       PermItem('view', 'عرض', 'يرى سجل الدفعات وإثباتات السداد'),
@@ -60,6 +63,9 @@ class Perm {
     PermModule('التقارير', 'reports', [
       PermItem('view', 'عرض', 'يفتح تبويب التقارير'),
       PermItem('export', 'تصدير PDF', 'يصدّر التقارير وكشوف الحساب'),
+    ]),
+    PermModule('الإعدادات', 'agreement', [
+      PermItem('edit', 'قالب الاتفاقية', 'يعدّل بنود قالب اتفاقية المساهمة'),
     ]),
     PermModule('الفريق', 'team', [
       PermItem('view', 'عرض', 'يرى أعضاء الفريق وصلاحياتهم'),

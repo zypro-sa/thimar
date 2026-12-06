@@ -127,7 +127,7 @@ class _ContributionFormScreenState extends ConsumerState<ContributionFormScreen>
           );
       refreshAll(ref);
       if (!mounted) return;
-      showMessage(context, 'تم حفظ المساهمة');
+      showMessage(context, 'تم الحفظ. المساهمة بانتظار إرفاق الاتفاقية واعتمادها');
       context.pushReplacement('/contributions/$id');
     } catch (_) {
       if (mounted) showMessage(context, 'تعذّر الحفظ، حاول مرة أخرى', error: true);

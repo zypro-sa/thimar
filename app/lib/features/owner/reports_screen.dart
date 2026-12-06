@@ -92,7 +92,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final investor = _investorId == null ? null : investors.where((i) => i.id == _investorId).firstOrNull;
     final scoped = investor == null ? all : all.where((c) => c.investorId == investor.id).toList();
     final ids = scoped.map((c) => c.id).toSet();
-    final live = scoped.where((c) => c.status != 'cancelled').toList();
+    final live = scoped.where((c) => c.isCounted).toList();
     final pays = payments.where((x) => ids.contains(x.contributionId) && _inRange(x.paidOn)).toList();
     final (from, to) = _bounds();
     final started =

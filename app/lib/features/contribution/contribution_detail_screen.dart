@@ -15,6 +15,7 @@ import '../owner/owner_home_screen.dart';
 import 'payment_sheet.dart';
 import 'proof.dart';
 import 'schedule_widgets.dart';
+import '../agreement/agreement_card.dart';
 
 /// تفاصيل مساهمة: كل الحقول، وكم حصل وكم متبقي، وسجل الدفعات.
 /// المالك يرى أيضاً زر تسجيل دفعة وخيارات الحالة.
@@ -70,6 +71,8 @@ class ContributionDetailScreen extends ConsumerWidget {
                     StatusChip.forContribution(context, c),
                   ]),
                 ),
+                const SizedBox(height: 12),
+                AgreementCard(c),
                 const SizedBox(height: 12),
                 _Summary(c),
                 const SizedBox(height: 12),
@@ -262,12 +265,16 @@ class _StatusMenu extends ConsumerWidget {
       onSelected: (v) => switch (v) {
         'completed' => set('completed', 'إغلاق المساهمة كمكتملة؟ لن تظهر ضمن المساهمات القائمة.'),
         'active' => set('active', 'إعادة فتح المساهمة؟'),
+        'pending' => set('pending', 'إعادة المساهمة إلى بانتظار الاعتماد؟'),
         'cancelled' => set('cancelled', 'إلغاء المساهمة؟ تبقى محفوظة في السجل ولا تُحتسب في الإجماليات.'),
         _ => null,
       },
       itemBuilder: (_) => [
-        if (c.status != 'completed') const PopupMenuItem(value: 'completed', child: Text('إغلاق كمكتملة')),
-        if (c.status != 'active') const PopupMenuItem(value: 'active', child: Text('إعادة فتح')),
+        if (c.status == 'active') const PopupMenuItem(value: 'completed', child: Text('إغلاق كمكتملة')),
+        if (c.status == 'completed' || (c.status == 'cancelled' && c.approvedAt != null))
+          const PopupMenuItem(value: 'active', child: Text('إعادة فتح')),
+        if (c.status == 'cancelled' && c.approvedAt == null)
+          const PopupMenuItem(value: 'pending', child: Text('إعادة إلى بانتظار الاعتماد')),
         if (c.status != 'cancelled') const PopupMenuItem(value: 'cancelled', child: Text('إلغاء المساهمة')),
       ],
     );

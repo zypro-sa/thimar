@@ -68,18 +68,31 @@ class SettingsScreen extends ConsumerWidget {
           onSelectionChanged: (s) => ref.read(themeModeProvider.notifier).set(s.first),
         ),
         const SizedBox(height: 18),
-        if (profile?.can(Perm.teamView) ?? false) ...[
+        if ((profile?.can(Perm.teamView) ?? false) || (profile?.can(Perm.agreementEdit) ?? false)) ...[
           const SectionHeader('الإدارة'),
           const SizedBox(height: 6),
           Panel(
             padding: EdgeInsets.zero,
-            child: ListTile(
-              leading: const Icon(Icons.groups_outlined),
-              title: const Text('الفريق والصلاحيات'),
-              subtitle: Text('الأعضاء وأدوارهم وما يستطيع كل منهم فعله', style: TextStyle(fontSize: 12, color: p.muted)),
-              trailing: const Icon(Icons.chevron_left),
-              onTap: () => context.push('/more/team'),
-            ),
+            child: Column(children: [
+              if (profile?.can(Perm.teamView) ?? false)
+                ListTile(
+                  leading: const Icon(Icons.groups_outlined),
+                  title: const Text('الفريق والصلاحيات'),
+                  subtitle: Text('الأعضاء وأدوارهم وما يستطيع كل منهم فعله', style: TextStyle(fontSize: 12, color: p.muted)),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => context.push('/more/team'),
+                ),
+              if ((profile?.can(Perm.teamView) ?? false) && (profile?.can(Perm.agreementEdit) ?? false))
+                Divider(color: p.divider, height: 1),
+              if (profile?.can(Perm.agreementEdit) ?? false)
+                ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: const Text('قالب الاتفاقية'),
+                  subtitle: Text('البنود الثابتة والمتغيرة لاتفاقية كل مساهمة', style: TextStyle(fontSize: 12, color: p.muted)),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => context.push('/more/agreement'),
+                ),
+            ]),
           ),
           const SizedBox(height: 18),
         ],

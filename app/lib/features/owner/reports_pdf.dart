@@ -43,7 +43,7 @@ Future<Uint8List> buildReportPdf({
   final logo = pw.MemoryImage((await rootBundle.load('assets/brand/afnaar_mark.png')).buffer.asUint8List());
 
   final now = DateTime.now();
-  final live = contributions.where((c) => c.status != 'cancelled').toList();
+  final live = contributions.where((c) => c.isCounted).toList();
   final t = Totals(live);
   final open = live.where((c) => c.state() != DueState.completed).toList();
   final returns = live.fold<double>(0, (s, c) => s + c.returnAmount);

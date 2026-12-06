@@ -78,6 +78,7 @@ class _NotificationTile extends ConsumerWidget {
       'installment' => (Icons.calendar_month_outlined, p.soonBg, p.soonFg),
       'overdue' => (Icons.warning_amber_rounded, p.dangerBg, p.dangerFg),
       'payment' => (Icons.payments_outlined, p.okBg, p.okFg),
+      'approval' => (Icons.verified_outlined, p.avatarBg, p.primary),
       _ => (Icons.notifications_none_rounded, p.neutralBg, p.neutralFg),
     };
     return Panel(

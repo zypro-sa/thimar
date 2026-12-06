@@ -263,6 +263,40 @@ class Repository {
   Future<void> setPaymentProof(String paymentId, String path) =>
       _db.from('payments').update({'receipt_path': path}).eq('id', paymentId);
 
+  // ---------- الاتفاقيات والاعتماد ----------
+  Future<AgreementTemplate> agreementTemplate() async =>
+      AgreementTemplate.fromMap(await _db.from('agreement_template').select().eq('id', 1).single());
+
+  Future<void> saveAgreementTemplate(AgreementTemplate t) =>
+      _db.from('agreement_template').update({...t.toMap(), 'updated_by': userId}).eq('id', 1);
+
+  Future<String> uploadAgreement({
+    required String contributionId,
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    final ext = fileName.contains('.') ? fileName.split('.').last.toLowerCase() : 'pdf';
+    final type = switch (ext) {
+      'png' => 'image/png',
+      'jpg' || 'jpeg' => 'image/jpeg',
+      'webp' => 'image/webp',
+      'heic' => 'image/heic',
+      _ => 'application/pdf',
+    };
+    final path = '$contributionId/signed-${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await _db.storage.from('agreements').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: type));
+    await _db.from('contributions').update({'agreement_path': path}).eq('id', contributionId);
+    return path;
+  }
+
+  Future<String> agreementUrl(String path) => _db.storage.from('agreements').createSignedUrl(path, 600);
+
+  Future<void> approveContribution(String id, {String? note}) =>
+      _db.rpc('approve_contribution', params: {'p_id': id, 'p_note': note});
+
+  Future<void> returnContribution(String id, String note) =>
+      _db.rpc('return_contribution', params: {'p_id': id, 'p_note': note});
+
   // ---------- الإشعارات ----------
   Stream<List<AppNotification>> notificationsStream() {
     final id = userId;

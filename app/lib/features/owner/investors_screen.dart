@@ -40,7 +40,7 @@ class _InvestorsScreenState extends ConsumerState<InvestorsScreen> {
         onRefresh: () async => refreshAll(ref),
         child: asyncView(investors, (list) {
           final rows = list.map((i) {
-            final mine = contributions.where((c) => c.investorId == i.id && c.status != 'cancelled').toList();
+            final mine = contributions.where((c) => c.investorId == i.id && c.isCounted).toList();
             return _Row(i, mine);
           }).where((r) {
             final q = _q.trim();

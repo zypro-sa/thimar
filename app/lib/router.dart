@@ -9,6 +9,7 @@ import 'features/app_shell.dart';
 import 'features/auth/login_screen.dart';
 import 'features/contribution/contribution_detail_screen.dart';
 import 'core/permissions.dart';
+import 'features/agreement/template_editor_screen.dart';
 import 'features/home_gate.dart';
 import 'features/notifications/notification_settings_screen.dart';
 import 'features/notifications/notifications_screen.dart';
@@ -82,6 +83,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/more/team/:id',
             builder: (_, s) => RequirePerm(Perm.teamView, child: MemberScreen(userId: s.pathParameters['id']!)),
+          ),
+          GoRoute(
+            path: '/more/agreement',
+            builder: (_, __) => const RequirePerm(Perm.agreementEdit, child: TemplateEditorScreen()),
           ),
           GoRoute(path: '/notifications', builder: (_, __) => const NotificationsScreen()),
           GoRoute(path: '/more/notifications', builder: (_, __) => const NotificationSettingsScreen()),
