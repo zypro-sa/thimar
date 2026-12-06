@@ -89,9 +89,11 @@ class ScheduleTable extends StatelessWidget {
           child: Row(children: [
             Text('${items.length} ${items.length == 1 ? 'دفعة' : 'دفعات'}',
                 style: TextStyle(fontSize: 12, color: p.muted)),
-            const Spacer(),
-            Text('الإجمالي ${money(items.fold<double>(0, (s, x) => s + x.amount))} ر.س',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('الإجمالي ${money(items.fold<double>(0, (s, x) => s + x.amount))} ر.س',
+                  textAlign: TextAlign.end, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            ),
           ]),
         ),
       ]),

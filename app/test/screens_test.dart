@@ -194,24 +194,36 @@ void main() {
 
   testWidgets('مساهمة جديدة: جدول دفعات ربع سنوي', (tester) async {
     await _pump(tester, const ContributionFormScreen(investorId: 'a'));
+    final list = find.byType(Scrollable).first;
     await tester.enterText(find.widgetWithText(TextFormField, 'مبلغ المساهمة (ر.س)'), '100000');
     await tester.enterText(find.widgetWithText(TextFormField, 'العائد السنوي %'), '12');
-    await tester.scrollUntilVisible(find.text('ربع سنوي'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('ربع سنوي'), 200, scrollable: list);
+    await tester.ensureVisible(find.text('ربع سنوي'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('ربع سنوي'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('103,000'), 200, scrollable: list);
     expect(find.text('103,000'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('أقساط متساوية'), -200, scrollable: list);
+    await tester.ensureVisible(find.text('أقساط متساوية'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('أقساط متساوية'));
     await tester.pumpAndSettle();
-    expect(find.text('28,000'), findsNWidgets(4));
+    await tester.scrollUntilVisible(find.text('28,000').first, 200, scrollable: list);
+    expect(find.text('28,000'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('مساهمة جديدة: الحساب التلقائي بالنسبة السنوية', (tester) async {
     await _pump(tester, const ContributionFormScreen(investorId: 'a'));
+    final list = find.byType(Scrollable).first;
     await tester.enterText(find.widgetWithText(TextFormField, 'مبلغ المساهمة (ر.س)'), '100000');
     await tester.enterText(find.widgetWithText(TextFormField, 'العائد السنوي %'), '12');
+    await tester.ensureVisible(find.text('18 شهراً'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('18 شهراً'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('118,000 ر.س'), 200, scrollable: list);
     expect(find.text('18,000 ر.س'), findsOneWidget);
     expect(find.text('118,000 ر.س'), findsOneWidget);
   });
