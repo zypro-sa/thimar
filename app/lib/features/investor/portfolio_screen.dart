@@ -37,7 +37,7 @@ class PortfolioScreen extends ConsumerWidget {
           return asyncView(contributions, (all) {
             final live = all.where((c) => c.status != 'cancelled').toList();
             final open = live.where((c) => c.state() != DueState.completed).toList()
-              ..sort((a, b) => a.maturityDate.compareTo(b.maturityDate));
+              ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
             final t = Totals(live);
             final next = open.isEmpty ? null : open.first;
             final count = live.length;
@@ -81,7 +81,9 @@ class PortfolioScreen extends ConsumerWidget {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'الاستحقاق القادم ${date(next.maturityDate)} · ${daysLabel(next.daysToMaturity())}',
+                            next.hasSchedule
+                                ? 'دفعتك القادمة ${money(next.dueAmount)} ر.س · ${date(next.dueDate)} · ${daysLabel(next.daysToMaturity())}'
+                                : 'الاستحقاق القادم ${date(next.dueDate)} · ${daysLabel(next.daysToMaturity())}',
                             style: TextStyle(fontSize: 12, color: p.heroMuted),
                           ),
                         ),
@@ -153,6 +155,11 @@ class _ContributionCard extends StatelessWidget {
           Expanded(child: Figure('تاريخ الاستحقاق', date(c.maturityDate), size: 13)),
           Expanded(child: Figure('الإجمالي المستحق', money(c.totalDue), size: 13)),
         ]),
+        const SizedBox(height: 8),
+        Text('طريقة السداد: ${c.scheduleLabel}', style: TextStyle(fontSize: 12, color: p.muted)),
+        if (c.hasSchedule && c.remaining > 0)
+          Text('الدفعة القادمة: ${money(c.dueAmount)} ر.س في ${date(c.dueDate)}',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: p.primary)),
         const SizedBox(height: 8),
         Row(children: [
           Text('حصل ${money(c.paid)}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.success)),

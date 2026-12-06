@@ -38,6 +38,13 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   PickedProof? _proof;
 
   @override
+  void initState() {
+    super.initState();
+    // اقتراح مبلغ القسط القادم
+    if (widget.c.dueAmount > 0) _amount.text = widget.c.dueAmount.toStringAsFixed(2);
+  }
+
+  @override
   void dispose() {
     _amount.dispose();
     _reference.dispose();
@@ -116,6 +123,9 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             const Text('تسجيل دفعة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             Text('المتبقي على هذه المساهمة ${money(widget.c.remaining)} ر.س',
                 style: TextStyle(fontSize: 13, color: p.muted)),
+            if (widget.c.hasSchedule)
+              Text('القسط المستحق: ${money(widget.c.dueAmount)} ر.س · ${date(widget.c.dueDate)}',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.primary)),
             const SizedBox(height: 14),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final e in Payment.kinds.entries)

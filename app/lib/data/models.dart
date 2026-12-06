@@ -101,6 +101,13 @@ class Contribution {
     required this.status,
     required this.paid,
     this.notes,
+    this.paymentFrequency = 'maturity',
+    this.payoutMethod = 'periodic_return',
+    this.firstDueDate,
+    this.nextDueDate,
+    this.nextDueAmount,
+    this.overdueCount = 0,
+    this.installments = 1,
   });
 
   final String id, investorId, investorName, status;
@@ -108,19 +115,34 @@ class Contribution {
   final int durationMonths;
   final DateTime startDate, maturityDate;
   final String? notes;
+  final String paymentFrequency, payoutMethod;
+  final DateTime? firstDueDate;
+
+  /// القسط القادم غير المسدد (من جدول الدفعات)
+  final DateTime? nextDueDate;
+  final double? nextDueAmount;
+  final int overdueCount, installments;
 
   double get remaining => totalDue - paid;
   double get progress => totalDue <= 0 ? 0 : (paid / totalDue).clamp(0, 1).toDouble();
+  bool get hasSchedule => installments > 1;
+
+  /// تاريخ الدفعة القادمة، أو تاريخ الاستحقاق إن لم يوجد جدول
+  DateTime get dueDate => nextDueDate ?? maturityDate;
+
+  /// مبلغ الدفعة القادمة، أو المتبقي كاملاً
+  double get dueAmount => nextDueAmount ?? remaining;
 
   int daysToMaturity([DateTime? now]) {
     final n = now ?? DateTime.now();
     final today = DateTime(n.year, n.month, n.day);
-    return maturityDate.difference(today).inDays;
+    return dueDate.difference(today).inDays;
   }
 
   DueState state([DateTime? now]) {
     if (status == 'cancelled') return DueState.cancelled;
     if (status == 'completed' || remaining <= 0) return DueState.completed;
+    if (overdueCount > 0) return DueState.overdue;
     final d = daysToMaturity(now);
     if (d < 0) return DueState.overdue;
     if (d <= 30) return DueState.soon;
@@ -130,14 +152,34 @@ class Contribution {
   String stateLabel([DateTime? now]) => switch (state(now)) {
         DueState.cancelled => 'ملغاة',
         DueState.completed => 'مكتملة',
-        DueState.overdue => daysLabel(daysToMaturity(now)),
+        DueState.overdue => overdueCount > 1 ? '$overdueCount أقساط متأخرة' : daysLabel(daysToMaturity(now)),
         DueState.soon => daysLabel(daysToMaturity(now)),
         DueState.active => 'نشطة',
       };
 
+  static const frequencies = {
+    'maturity': 'دفعة واحدة عند الاستحقاق',
+    'monthly': 'شهري',
+    'quarterly': 'ربع سنوي',
+    'semiannual': 'نصف سنوي',
+    'annual': 'سنوي',
+    'custom': 'جدول يدوي',
+  };
+  static const methods = {
+    'periodic_return': 'عائد دوري ورأس المال في النهاية',
+    'equal': 'أقساط متساوية',
+  };
+
+  String get frequencyLabel => frequencies[paymentFrequency] ?? paymentFrequency;
+  String get scheduleLabel => switch (paymentFrequency) {
+        'maturity' => frequencyLabel,
+        'custom' => '$frequencyLabel · $installments دفعات',
+        _ => '$frequencyLabel · ${methods[payoutMethod] ?? ''}',
+      };
+
   /// [m] صف من جدول contributions مع investors(full_name)،
-  /// و[paid] من عرض contribution_balances.
-  factory Contribution.fromMap(Map<String, dynamic> m, {double paid = 0}) => Contribution(
+  /// و[paid] من عرض contribution_balances، و[next] من عرض contribution_next_due.
+  factory Contribution.fromMap(Map<String, dynamic> m, {double paid = 0, Map<String, dynamic>? next}) => Contribution(
         id: m['id'] as String,
         investorId: m['investor_id'] as String,
         investorName: (m['investors'] as Map<String, dynamic>?)?['full_name'] as String? ?? '',
@@ -151,7 +193,130 @@ class Contribution {
         status: m['status'] as String,
         notes: m['notes'] as String?,
         paid: paid,
+        paymentFrequency: m['payment_frequency'] as String? ?? 'maturity',
+        payoutMethod: m['payout_method'] as String? ?? 'periodic_return',
+        firstDueDate: m['first_due_date'] == null ? null : _date(m['first_due_date']),
+        nextDueDate: next?['next_due_date'] == null ? null : _date(next!['next_due_date']),
+        nextDueAmount: next?['next_due_amount'] == null ? null : _num(next!['next_due_amount']),
+        overdueCount: (next?['overdue_count'] as num?)?.toInt() ?? 0,
+        installments: (next?['installments'] as num?)?.toInt() ?? 1,
       );
+}
+
+/// قسط في جدول الدفعات، مع ما سُدد منه (من عرض schedule_status)
+class ScheduleItem {
+  ScheduleItem({
+    required this.seq,
+    required this.dueDate,
+    required this.amount,
+    this.id,
+    this.contributionId,
+    this.principalPart = 0,
+    this.returnPart = 0,
+    this.paidAmount = 0,
+    this.status = 'upcoming',
+  });
+
+  final String? id, contributionId;
+  final int seq;
+  final DateTime dueDate;
+  final double amount, principalPart, returnPart, paidAmount;
+  final String status;
+
+  double get remaining => amount - paidAmount;
+
+  static const statuses = {
+    'paid': 'مسدد',
+    'partial': 'مسدد جزئياً',
+    'due': 'مستحق اليوم',
+    'overdue': 'متأخر',
+    'upcoming': 'قادم',
+  };
+  String get statusLabel => statuses[status] ?? status;
+
+  factory ScheduleItem.fromMap(Map<String, dynamic> m) => ScheduleItem(
+        id: m['id'] as String?,
+        contributionId: m['contribution_id'] as String?,
+        seq: (m['seq'] as num).toInt(),
+        dueDate: _date(m['due_date']),
+        amount: _num(m['amount']),
+        principalPart: _num(m['principal_part']),
+        returnPart: _num(m['return_part']),
+        paidAmount: _num(m['paid_amount']),
+        status: m['status'] as String? ?? 'upcoming',
+      );
+}
+
+/// توليد جدول الدفعات للمعاينة قبل الحفظ (يطابق private.build_schedule في قاعدة البيانات)
+class ScheduleCalc {
+  static const _steps = {'monthly': 1, 'quarterly': 3, 'semiannual': 6, 'annual': 12};
+
+  static List<ScheduleItem> build({
+    required double amount,
+    required double rate,
+    required DateTime start,
+    required int months,
+    required String frequency,
+    required String method,
+    DateTime? firstDue,
+  }) {
+    if (months <= 0 || amount <= 0) return const [];
+    final calc = ContributionCalc(amount: amount, rate: rate, start: start, months: months);
+    final maturity = calc.maturity;
+    final totalReturn = calc.returnAmount;
+    final total = calc.total;
+    double r2(double v) => (v * 100).roundToDouble() / 100;
+
+    if (frequency == 'maturity' || frequency == 'custom' || !_steps.containsKey(frequency)) {
+      return [ScheduleItem(seq: 1, dueDate: maturity, amount: total, principalPart: amount, returnPart: totalReturn)];
+    }
+    final step = _steps[frequency]!;
+    final dates = <DateTime>[];
+    for (var k = 1;; k++) {
+      final d = firstDue == null ? addMonths(start, step * k) : addMonths(firstDue, step * (k - 1));
+      if (!d.isBefore(maturity)) break;
+      dates.add(d);
+    }
+    dates.add(maturity);
+    final n = dates.length;
+
+    final out = <ScheduleItem>[];
+    var prev = start;
+    double accRet = 0, accAmt = 0, accPr = 0;
+    for (var k = 1; k <= n; k++) {
+      final d = dates[k - 1];
+      double amt, pr;
+      if (method == 'equal') {
+        if (k < n) {
+          amt = r2(total / n);
+          pr = r2(amt * amount / total);
+        } else {
+          amt = r2(total - accAmt);
+          pr = r2(amount - accPr);
+        }
+      } else {
+        double ret;
+        if (k < n) {
+          final mk = ((d.year * 12 + d.month) - (prev.year * 12 + prev.month)).clamp(1, 1 << 30);
+          ret = r2(totalReturn * mk / months);
+          amt = ret;
+          pr = 0;
+        } else {
+          ret = r2(totalReturn - accRet);
+          amt = r2(ret + amount);
+          pr = amount;
+        }
+        accRet += ret;
+      }
+      accAmt += amt;
+      accPr += pr;
+      if (amt > 0) {
+        out.add(ScheduleItem(seq: k, dueDate: d, amount: amt, principalPart: pr, returnPart: r2(amt - pr)));
+      }
+      prev = d;
+    }
+    return out;
+  }
 }
 
 /// نفس معادلة قاعدة البيانات، لعرض النتيجة قبل الحفظ.
@@ -264,6 +429,7 @@ class AppNotification {
 class NotificationSettings {
   NotificationSettings({
     required this.remindDays,
+    this.installmentRemindDays = const [3],
     required this.notifyOwner,
     required this.notifyInvestor,
     required this.notifyOnPayment,
@@ -271,10 +437,13 @@ class NotificationSettings {
   });
 
   final List<int> remindDays;
+  final List<int> installmentRemindDays;
   final bool notifyOwner, notifyInvestor, notifyOnPayment, overdueReminders;
 
   factory NotificationSettings.fromMap(Map<String, dynamic> m) => NotificationSettings(
         remindDays: ((m['remind_days'] as List?) ?? const []).map((e) => (e as num).toInt()).toList()..sort((a, b) => b.compareTo(a)),
+        installmentRemindDays: ((m['installment_remind_days'] as List?) ?? const [3]).map((e) => (e as num).toInt()).toList()
+          ..sort((a, b) => b.compareTo(a)),
         notifyOwner: m['notify_owner'] as bool? ?? true,
         notifyInvestor: m['notify_investor'] as bool? ?? true,
         notifyOnPayment: m['notify_on_payment'] as bool? ?? true,
@@ -283,6 +452,7 @@ class NotificationSettings {
 
   NotificationSettings copyWith({
     List<int>? remindDays,
+    List<int>? installmentRemindDays,
     bool? notifyOwner,
     bool? notifyInvestor,
     bool? notifyOnPayment,
@@ -290,6 +460,7 @@ class NotificationSettings {
   }) =>
       NotificationSettings(
         remindDays: remindDays ?? this.remindDays,
+        installmentRemindDays: installmentRemindDays ?? this.installmentRemindDays,
         notifyOwner: notifyOwner ?? this.notifyOwner,
         notifyInvestor: notifyInvestor ?? this.notifyInvestor,
         notifyOnPayment: notifyOnPayment ?? this.notifyOnPayment,
@@ -298,6 +469,7 @@ class NotificationSettings {
 
   Map<String, dynamic> toMap() => {
         'remind_days': remindDays,
+        'installment_remind_days': installmentRemindDays,
         'notify_owner': notifyOwner,
         'notify_investor': notifyInvestor,
         'notify_on_payment': notifyOnPayment,

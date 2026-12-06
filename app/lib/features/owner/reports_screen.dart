@@ -106,6 +106,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     );
   }
 
+  /// أقساط المساهمات القائمة ضمن نطاق التقرير
+  List<ScheduleItem> _scheduleFor(List<Contribution> live, List<ScheduleItem> all) {
+    final ids = live.where((c) => c.status == 'active' && c.remaining > 0).map((c) => c.id).toSet();
+    return all.where((x) => ids.contains(x.contributionId)).toList();
+  }
+
   Future<void> _exportPdf() async {
     setState(() => _exporting = true);
     try {
@@ -115,6 +121,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         repo.investors(),
         repo.payments(),
         repo.profile(),
+        repo.allSchedule(),
       ]);
       final f = _filter(
         results[0] as List<Contribution>,
@@ -129,6 +136,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         periodLabel: _periodText(),
         investor: f.investor,
         preparedBy: (results[3] as Profile?)?.fullName,
+        schedule: _scheduleFor(f.live, results[4] as List<ScheduleItem>),
       );
       final who = f.investor == null ? 'report' : 'statement';
       await Printing.sharePdf(bytes: bytes, filename: 'thimar-$who-${isoDate(DateTime.now())}.pdf');
@@ -145,6 +153,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final contributions = ref.watch(contributionsProvider);
     final investors = ref.watch(investorsProvider).valueOrNull ?? const <Investor>[];
     final payments = ref.watch(allPaymentsProvider).valueOrNull ?? const <Payment>[];
+    final openSchedule = ref.watch(openScheduleProvider).valueOrNull ?? const <ScheduleItem>[];
 
     return SafeArea(
       child: RefreshIndicator(
@@ -231,11 +240,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ],
               _SummaryCard(f.live, investorCount: f.investors.length, started: f.started, showInvestors: !scoped),
               const SizedBox(height: 22),
-              const SectionHeader('جدول الاستحقاقات'),
+              const SectionHeader('الدفعات القادمة حسب الشهر'),
               const SizedBox(height: 2),
-              Text('المبالغ المتبقية حسب شهر الاستحقاق', style: TextStyle(fontSize: 12, color: p.muted)),
+              Text('ما يجب دفعه للمساهمين في كل شهر حسب جداول الدفعات', style: TextStyle(fontSize: 12, color: p.muted)),
               const SizedBox(height: 8),
-              _MaturitySchedule(f.live),
+              _MaturitySchedule(_scheduleFor(f.live, openSchedule)),
               const SizedBox(height: 22),
               SectionHeader('الدفعات · ${_periodText()}'),
               const SizedBox(height: 6),
@@ -378,34 +387,32 @@ class _SummaryCard extends StatelessWidget {
 
 // ---------- جدول الاستحقاقات ----------
 class _MaturitySchedule extends StatelessWidget {
-  const _MaturitySchedule(this.live);
-  final List<Contribution> live;
+  const _MaturitySchedule(this.items);
+
+  /// الأقساط غير المسددة للمساهمات المعروضة
+  final List<ScheduleItem> items;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final now = DateTime.now();
-    final open = live.where((c) => c.state() != DueState.completed).toList();
-
-    final overdue = open.where((c) => c.state() == DueState.overdue).toList();
+    final overdue = items.where((x) => x.status == 'overdue').toList();
+    final rest = items.where((x) => x.status != 'overdue').toList();
     final buckets = <_Bucket>[
       if (overdue.isNotEmpty) _Bucket('متأخرة', overdue, danger: true),
       for (var i = 0; i < 12; i++)
         () {
           final m = DateTime(now.year, now.month + i);
-          final items = open
-              .where((c) =>
-                  c.state() != DueState.overdue && c.maturityDate.year == m.year && c.maturityDate.month == m.month)
-              .toList();
-          return _Bucket('${_monthNames[m.month - 1]} ${m.year}', items);
+          return _Bucket('${_monthNames[m.month - 1]} ${m.year}',
+              rest.where((x) => x.dueDate.year == m.year && x.dueDate.month == m.month).toList());
         }(),
     ];
-    final later = open.where((c) => c.maturityDate.isAfter(DateTime(now.year, now.month + 12, 0))).toList();
+    final later = rest.where((x) => x.dueDate.isAfter(DateTime(now.year, now.month + 12, 0))).toList();
     if (later.isNotEmpty) buckets.add(_Bucket('بعد ذلك', later));
 
-    final shown = buckets.where((b) => b.items.isNotEmpty).toList();
+    final shown = buckets.where((b) => b.count > 0).toList();
     if (shown.isEmpty) {
-      return Panel(child: Text('لا توجد استحقاقات قائمة', style: TextStyle(color: p.muted)));
+      return Panel(child: Text('لا توجد دفعات قادمة', style: TextStyle(color: p.muted)));
     }
     final max = shown.map((b) => b.total).fold<double>(0, (a, b) => b > a ? b : a);
 
@@ -421,7 +428,7 @@ class _MaturitySchedule extends StatelessWidget {
                   child: Text(b.label,
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: b.danger ? p.dangerFg : null)),
                 ),
-                Text('${b.items.length} · ', style: TextStyle(fontSize: 12, color: p.muted)),
+                Text('${b.count} · ', style: TextStyle(fontSize: 12, color: p.muted)),
                 Text('${money(b.total)} ر.س', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
               ]),
               const SizedBox(height: 6),
@@ -447,10 +454,11 @@ class _MaturitySchedule extends StatelessWidget {
 }
 
 class _Bucket {
-  _Bucket(this.label, this.items, {this.danger = false})
-      : total = items.fold<double>(0, (s, c) => s + c.remaining);
+  _Bucket(this.label, List<ScheduleItem> items, {this.danger = false})
+      : count = items.length,
+        total = items.fold<double>(0, (s, x) => s + x.remaining);
   final String label;
-  final List<Contribution> items;
+  final int count;
   final bool danger;
   final double total;
 }

@@ -75,7 +75,19 @@ List<Override> _overrides({bool owner = true}) => [
           remindDays: [30, 7, 1], notifyOwner: true, notifyInvestor: true, notifyOnPayment: true, overdueReminders: true)),
       vapidKeyProvider.overrideWith((ref) async => 'test-key'),
       teamProvider.overrideWith((ref) async => _team),
+      scheduleProvider.overrideWith((ref, id) async => _schedule.where((x) => x.contributionId == id).toList()),
+      openScheduleProvider.overrideWith((ref) async => _schedule.where((x) => x.status != 'paid').toList()),
     ];
+
+final _schedule = [
+  ScheduleItem(id: 's1', contributionId: '1', seq: 1, dueDate: _now.subtract(const Duration(days: 60)), amount: 3000,
+      paidAmount: 3000, status: 'paid'),
+  ScheduleItem(id: 's2', contributionId: '1', seq: 2, dueDate: _now.subtract(const Duration(days: 5)), amount: 3000,
+      paidAmount: 1000, status: 'overdue'),
+  ScheduleItem(id: 's3', contributionId: '1', seq: 3, dueDate: _now.add(const Duration(days: 25)), amount: 3000),
+  ScheduleItem(id: 's4', contributionId: '1', seq: 4, dueDate: _now.add(const Duration(days: 120)), amount: 103000,
+      principalPart: 100000),
+];
 
 final _team = [
   Profile(id: 'u0', role: 'owner', fullName: 'المالك', email: 'info@afnaar.sa'),
@@ -177,6 +189,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('عرض إثبات السداد'), findsOneWidget);
     expect(find.text('TRX-55821'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('مساهمة جديدة: جدول دفعات ربع سنوي', (tester) async {
+    await _pump(tester, const ContributionFormScreen(investorId: 'a'));
+    await tester.enterText(find.widgetWithText(TextFormField, 'مبلغ المساهمة (ر.س)'), '100000');
+    await tester.enterText(find.widgetWithText(TextFormField, 'العائد السنوي %'), '12');
+    await tester.scrollUntilVisible(find.text('ربع سنوي'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('ربع سنوي'));
+    await tester.pumpAndSettle();
+    expect(find.text('103,000'), findsOneWidget);
+    await tester.tap(find.text('أقساط متساوية'));
+    await tester.pumpAndSettle();
+    expect(find.text('28,000'), findsNWidgets(4));
     expect(tester.takeException(), isNull);
   });
 

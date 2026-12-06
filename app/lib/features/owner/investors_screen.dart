@@ -57,7 +57,7 @@ class _InvestorsScreenState extends ConsumerState<InvestorsScreen> {
               _Filter.done => r.items.isNotEmpty && r.open.isEmpty,
             };
           }).toList()
-            ..sort((a, b) => (a.next?.maturityDate ?? DateTime(9999)).compareTo(b.next?.maturityDate ?? DateTime(9999)));
+            ..sort((a, b) => (a.next?.dueDate ?? DateTime(9999)).compareTo(b.next?.dueDate ?? DateTime(9999)));
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
@@ -125,7 +125,7 @@ class _Row {
 
   Contribution? get next {
     if (open.isEmpty) return null;
-    return (List.of(open)..sort((a, b) => a.maturityDate.compareTo(b.maturityDate))).first;
+    return (List.of(open)..sort((a, b) => a.dueDate.compareTo(b.dueDate))).first;
   }
 }
 
@@ -154,7 +154,7 @@ class _InvestorCard extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(r.investor.fullName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-              Text(next == null ? countLabel : '$countLabel · يستحق ${date(next.maturityDate)}',
+              Text(next == null ? countLabel : '$countLabel · الدفعة القادمة ${date(next.dueDate)}',
                   style: TextStyle(fontSize: 12, color: p.muted)),
             ]),
           ),

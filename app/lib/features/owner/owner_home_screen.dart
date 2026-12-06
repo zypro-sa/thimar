@@ -35,7 +35,7 @@ class OwnerHomeScreen extends ConsumerWidget {
           final open = live.where((c) => c.state() != DueState.completed).toList();
           final t = Totals(open);
           final due = open.where((c) => c.state() == DueState.soon || c.state() == DueState.overdue).toList()
-            ..sort((a, b) => a.maturityDate.compareTo(b.maturityDate));
+            ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
@@ -158,7 +158,10 @@ class ContributionTile extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(showName ? c.investorName : '${money(c.amount)} ر.س',
                 style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-            Text('المتبقي ${money(c.remaining)} ر.س · ${date(c.maturityDate)}',
+            Text(
+                c.hasSchedule
+                    ? 'القسط ${money(c.dueAmount)} ر.س · ${date(c.dueDate)}'
+                    : 'المتبقي ${money(c.remaining)} ر.س · ${date(c.dueDate)}',
                 style: TextStyle(fontSize: 12, color: p.muted)),
           ]),
         ),

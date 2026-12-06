@@ -180,6 +180,13 @@ class _OwnerSettingsState extends ConsumerState<_OwnerSettings> {
     _save(_s.copyWith(remindDays: days));
   }
 
+  void _toggleInstDay(int d) {
+    final days = List.of(_s.installmentRemindDays);
+    days.contains(d) ? days.remove(d) : days.add(d);
+    days.sort((a, b) => b.compareTo(a));
+    _save(_s.copyWith(installmentRemindDays: days));
+  }
+
   Future<void> _addCustom() async {
     final c = TextEditingController();
     final v = await showDialog<int>(
@@ -252,6 +259,28 @@ class _OwnerSettingsState extends ConsumerState<_OwnerSettings> {
         ),
       ]),
       const SizedBox(height: 20),
+      const SectionHeader('التنبيه قبل كل دفعة'),
+      const SizedBox(height: 2),
+      Text('للمساهمات التي لها جدول دفعات (شهري، ربع سنوي…). يصل أيضاً تنبيه يوم الدفعة.',
+          style: TextStyle(fontSize: 12, color: p.muted)),
+      const SizedBox(height: 10),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final d in ({...[14, 7, 3, 1], ..._s.installmentRemindDays}.toList()..sort((a, b) => b.compareTo(a))))
+          FilterChip(
+            label: Text(_dayLabel(d)),
+            selected: _s.installmentRemindDays.contains(d),
+            showCheckmark: false,
+            onSelected: _saving ? null : (_) => _toggleInstDay(d),
+            selectedColor: p.hero,
+            backgroundColor: p.surface,
+            side: BorderSide(color: _s.installmentRemindDays.contains(d) ? p.hero : p.border),
+            labelStyle: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: _s.installmentRemindDays.contains(d) ? Colors.white : p.neutralFg,
+            ),
+          ),
+      ]),
+      const SizedBox(height: 20),
       const SectionHeader('من يصله التنبيه'),
       const SizedBox(height: 6),
       Panel(
@@ -272,7 +301,7 @@ class _OwnerSettingsState extends ConsumerState<_OwnerSettings> {
           toggle('عند تسجيل دفعة', 'إشعار المساهم فور تسجيل دفعة له', _s.notifyOnPayment,
               (v) => _s.copyWith(notifyOnPayment: v)),
           Divider(color: p.divider, height: 1),
-          toggle('المتأخرات', 'تذكيرك بعد يوم من الاستحقاق ثم كل أسبوع حتى السداد', _s.overdueReminders,
+          toggle('المتأخرات', 'تذكيرك بعد يوم من موعد أي دفعة لم تُسدد، ثم كل أسبوع', _s.overdueReminders,
               (v) => _s.copyWith(overdueReminders: v)),
         ]),
       ),
