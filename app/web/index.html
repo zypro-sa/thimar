@@ -71,6 +71,29 @@
       return endpoint;
     };
   </script>
-  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    // ---- التحديث التلقائي: إذا نُشرت نسخة أحدث يُعاد تحميل التطبيق ----
+    window.thimarBuild = '__BUILD__';
+    (function () {
+      if (window.thimarBuild.indexOf('BUILD') !== -1) return; // نسخة محلية
+      function check() {
+        fetch('/app-version.txt?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.text() : ''; })
+          .then(function (v) {
+            v = (v || '').trim();
+            if (!v || v === window.thimarBuild) return;
+            if (sessionStorage.getItem('thimarReloadTo') === v) return; // منع التكرار
+            sessionStorage.setItem('thimarReloadTo', v);
+            location.replace(location.pathname + '?v=' + v);
+          })
+          .catch(function () {});
+      }
+      check();
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') check();
+      });
+    })();
+  </script>
+  <script src="flutter_bootstrap.js?v=__BUILD__" async></script>
 </body>
 </html>
