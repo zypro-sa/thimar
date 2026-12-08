@@ -102,7 +102,7 @@ class OwnerHomeScreen extends ConsumerWidget {
               if (all.isEmpty) ...[
                 const SizedBox(height: 8),
                 EmptyState(
-                  icon: Icons.savings_outlined,
+                  icon: Icons.handshake_outlined,
                   title: 'لا توجد مساهمات بعد',
                   message: 'ابدأ بإضافة مساهم، ثم سجّل مساهمته',
                   action: ref.watch(canProvider(Perm.investorsAdd)) ? 'إضافة مساهم' : null,
