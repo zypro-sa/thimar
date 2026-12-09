@@ -24,7 +24,11 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - name: Build web (check it compiles)
-        run: flutter build web --release
+        run: |
+          flutter build web --release
+          # يتأكد أن خطوة كسر التخزين المؤقت في النشر ستجد ملف main.dart.js
+          grep -q "main\.dart\.js" build/web/flutter_bootstrap.js
+          grep -q "__BUILD__" build/web/index.html
       - name: Keep sample report PDF
         if: always()
         uses: actions/upload-artifact@v4

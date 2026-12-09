@@ -32,6 +32,12 @@ jobs:
         run: |
           # التطبيق على النطاق الخاص thimar.zypro.sa (من الجذر)
           flutter build web --release --base-href "/"
+          # رقم النسخة لكسر التخزين المؤقت في المتصفح والجوال
+          BUILD="${GITHUB_SHA::8}"
+          echo "$BUILD" > build/web/app-version.txt
+          sed -i "s/__BUILD__/$BUILD/g" build/web/index.html
+          sed -i "s/main\.dart\.js/main.dart.js?v=$BUILD/g" build/web/flutter_bootstrap.js
+          grep -q "main.dart.js?v=$BUILD" build/web/flutter_bootstrap.js
           cp build/web/index.html build/web/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
