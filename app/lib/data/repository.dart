@@ -65,6 +65,9 @@ class Repository {
     String? bankName,
     String? iban,
     String? notes,
+    String? nationality,
+    String? residence,
+    String? nationalId,
   }) async {
     String? clean(String? v) => (v == null || v.trim().isEmpty) ? null : v.trim();
     final data = {
@@ -74,6 +77,9 @@ class Repository {
       'bank_name': clean(bankName),
       'iban': clean(iban)?.replaceAll(' ', '').toUpperCase(),
       'notes': clean(notes),
+      'nationality': clean(nationality),
+      'residence': clean(residence),
+      'national_id': clean(nationalId)?.replaceAll(' ', ''),
     };
     if (id == null) {
       final m = await _db.from('investors').insert(data).select('id').single();

@@ -23,6 +23,9 @@ class _InvestorFormScreenState extends ConsumerState<InvestorFormScreen> {
   final _email = TextEditingController();
   final _bank = TextEditingController();
   final _iban = TextEditingController();
+  final _nationality = TextEditingController();
+  final _residence = TextEditingController();
+  final _nationalId = TextEditingController();
   final _notes = TextEditingController();
   bool _busy = false;
   bool _loaded = false;
@@ -31,7 +34,7 @@ class _InvestorFormScreenState extends ConsumerState<InvestorFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _email, _bank, _iban, _notes]) {
+    for (final c in [_name, _phone, _email, _bank, _iban, _notes, _nationality, _residence, _nationalId]) {
       c.dispose();
     }
     super.dispose();
@@ -45,6 +48,9 @@ class _InvestorFormScreenState extends ConsumerState<InvestorFormScreen> {
     _email.text = i.email ?? '';
     _bank.text = i.bankName ?? '';
     _iban.text = i.iban ?? '';
+    _nationality.text = i.nationality ?? '';
+    _residence.text = i.residence ?? '';
+    _nationalId.text = i.nationalId ?? '';
     _notes.text = i.notes ?? '';
   }
 
@@ -59,6 +65,9 @@ class _InvestorFormScreenState extends ConsumerState<InvestorFormScreen> {
             email: _email.text,
             bankName: _bank.text,
             iban: _iban.text,
+            nationality: _nationality.text,
+            residence: _residence.text,
+            nationalId: _nationalId.text,
             notes: _notes.text,
           );
       refreshAll(ref);
@@ -122,6 +131,22 @@ class _InvestorFormScreenState extends ConsumerState<InvestorFormScreen> {
                   field(_email, 'البريد الإلكتروني', type: TextInputType.emailAddress, ltr: true,
                       hint: 'يُستخدم لدخول المساهم إلى التطبيق',
                       validator: (v) => (v != null && v.trim().isNotEmpty && !v.contains('@')) ? 'بريد غير صحيح' : null),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              Panel(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('بيانات الهوية (تظهر في الاتفاقية)',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.primary)),
+                  const SizedBox(height: 12),
+                  field(_nationality, 'الجنسية', hint: 'سعودي'),
+                  field(_residence, 'مكان الإقامة', hint: 'محافظة الجبيل، المنطقة الشرقية'),
+                  field(_nationalId, 'رقم الهوية / الإقامة', type: TextInputType.number, ltr: true, hint: '10 أرقام',
+                      validator: (v) {
+                        final t = (v ?? '').replaceAll(' ', '');
+                        return t.isEmpty || RegExp(r'^[0-9]{10}$').hasMatch(t) ? null : 'رقم الهوية 10 أرقام';
+                      }),
                 ]),
               ),
               const SizedBox(height: 12),

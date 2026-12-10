@@ -39,7 +39,8 @@ Contribution _c(String id, String inv, String name, double amount, int months, D
 
 final _investors = [
   Investor(id: 'a', fullName: 'محمد عبدالله الأحمد', phone: '0500000000', email: 'a@example.com',
-      userId: 'u1', bankName: 'البنك الأهلي', iban: 'SA0000000000000000000000'),
+      userId: 'u1', bankName: 'البنك الأهلي', iban: 'SA0000000000000000000000',
+      nationality: 'سعودي', residence: 'محافظة الجبيل', nationalId: '1000000001'),
   Investor(id: 'b', fullName: 'عبدالرحمن سالم', email: 'b@example.com'),
   Investor(id: 'c', fullName: 'فهد ناصر'),
 ];

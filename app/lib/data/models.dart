@@ -62,11 +62,15 @@ class Investor {
     this.bankName,
     this.iban,
     this.notes,
+    this.nationality,
+    this.residence,
+    this.nationalId,
   });
 
   final String id;
   final String fullName;
   final String? userId, phone, email, relation, bankName, iban, notes;
+  final String? nationality, residence, nationalId;
 
   bool get hasAccount => userId != null;
 
@@ -80,6 +84,9 @@ class Investor {
         bankName: m['bank_name'] as String?,
         iban: m['iban'] as String?,
         notes: m['notes'] as String?,
+        nationality: m['nationality'] as String?,
+        residence: m['residence'] as String?,
+        nationalId: m['national_id'] as String?,
       );
 }
 
