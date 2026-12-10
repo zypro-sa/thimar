@@ -26,7 +26,8 @@ void main() {
 
   group('تعبئة القالب', () {
     final c = sampleContribution();
-    final inv = Investor(id: 'x', fullName: 'محمد عبدالله', phone: '0500000000');
+    final inv = Investor(id: 'x', fullName: 'محمد عبدالله', phone: '0500000000',
+        nationality: 'سعودي', residence: 'محافظة الجبيل', nationalId: '1000000001');
     final schedule = ScheduleCalc.build(
       amount: c.amount, rate: c.returnRate, start: c.startDate, months: c.durationMonths,
       frequency: c.paymentFrequency, method: c.payoutMethod,
@@ -39,6 +40,11 @@ void main() {
       expect(out, contains(companyName));
       expect(out, contains('مائة ألف ريال سعودي'));
       expect(out, isNot(contains('{{')));
+    });
+
+    test('بيانات الهوية', () {
+      expect(fillAgreement('{{جنسية_المساهم}} - {{إقامة_المساهم}} - {{هوية_المساهم}}', values),
+          'سعودي - محافظة الجبيل - 1000000001');
     });
 
     test('المتغير غير المعروف يبقى كما هو ويُكتشف', () {

@@ -96,6 +96,18 @@ class InvestorProfileScreen extends ConsumerWidget {
                     ],
                   ]);
                 }),
+                if (inv.nationality != null || inv.residence != null || inv.nationalId != null) ...[
+                  const SizedBox(height: 8),
+                  const SectionHeader('بيانات الهوية'),
+                  Panel(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    child: Column(children: [
+                      InfoRow('الجنسية', inv.nationality ?? '—'),
+                      InfoRow('مكان الإقامة', inv.residence ?? '—'),
+                      InfoRow('رقم الهوية', inv.nationalId ?? '—', last: true),
+                    ]),
+                  ),
+                ],
                 if (inv.bankName != null || inv.iban != null) ...[
                   const SizedBox(height: 8),
                   const SectionHeader('الحساب البنكي'),
