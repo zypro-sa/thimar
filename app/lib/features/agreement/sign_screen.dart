@@ -203,9 +203,11 @@ class _SignBodyState extends ConsumerState<_SignBody> {
           ),
         ),
       ),
-      Container(
+      Material(
+        color: p.surface,
+        shape: Border(top: BorderSide(color: p.border)),
+        child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        decoration: BoxDecoration(color: p.surface, border: Border(top: BorderSide(color: p.border))),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           CheckboxListTile(
             value: _agree,
@@ -227,6 +229,7 @@ class _SignBodyState extends ConsumerState<_SignBody> {
             label: Text(_busy ? 'جارٍ التوقيع…' : 'توقيع العقد: $_signerName'),
           ),
         ]),
+        ),
       ),
     ]);
   }
