@@ -37,5 +37,7 @@ jobs:
           path: |
             app/build/report_sample.pdf
             app/build/statement_sample.pdf
+            app/build/agreement_sample.pdf
+            app/build/contract_*.pdf
           retention-days: 3
           if-no-files-found: ignore
