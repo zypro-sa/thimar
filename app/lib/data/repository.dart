@@ -23,7 +23,7 @@ class Repository {
 
   // ---------- الفريق ----------
   Future<List<Profile>> team() async {
-    final rows = await _db.from('profiles').select().neq('role', 'investor').order('created_at');
+    final rows = await _db.from('profiles').select().neq('role', 'investor').order('created_at', ascending: true);
     return rows.map(Profile.fromMap).toList();
   }
 
@@ -42,7 +42,7 @@ class Repository {
 
   // ---------- المساهمون ----------
   Future<List<Investor>> investors() async {
-    final rows = await _db.from('investors').select().order('full_name');
+    final rows = await _db.from('investors').select().order('full_name', ascending: true);
     return rows.map(Investor.fromMap).toList();
   }
 
@@ -120,7 +120,7 @@ class Repository {
     if (investorId != null) q = q.eq('investor_id', investorId);
     final paidFuture = _paidMap();
     final nextFuture = _nextDueMap();
-    final List<Map<String, dynamic>> rows = await q.order('maturity_date');
+    final List<Map<String, dynamic>> rows = await q.order('maturity_date', ascending: true);
     final paid = await paidFuture;
     final next = await nextFuture;
     return rows.map((m) => Contribution.fromMap(m, paid: paid[m['id']] ?? 0, next: next[m['id']])).toList();
@@ -167,12 +167,12 @@ class Repository {
 
   // ---------- جدول الدفعات ----------
   Future<List<ScheduleItem>> schedule(String contributionId) async {
-    final rows = await _db.from('schedule_status').select().eq('contribution_id', contributionId).order('seq');
+    final rows = await _db.from('schedule_status').select().eq('contribution_id', contributionId).order('seq', ascending: true);
     return rows.map(ScheduleItem.fromMap).toList();
   }
 
   Future<List<ScheduleItem>> allSchedule() async {
-    final rows = await _db.from('schedule_status').select().neq('status', 'paid').order('due_date');
+    final rows = await _db.from('schedule_status').select().neq('status', 'paid').order('due_date', ascending: true);
     return rows.map(ScheduleItem.fromMap).toList();
   }
 
