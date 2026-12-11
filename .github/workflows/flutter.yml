@@ -22,7 +22,9 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
-      - run: flutter test --reporter github
+      - name: Tests
+        run: |
+          flutter test --machine > test-results.jsonl || { python3 ../.github/scripts/test_errors.py test-results.jsonl; exit 1; }
       - name: Build web (check it compiles)
         run: |
           flutter build web --release
