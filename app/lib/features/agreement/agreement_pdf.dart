@@ -90,7 +90,7 @@ Future<(Uint8List, int)> _build(
             pw.SizedBox(height: d.gap),
             pw.Text('التوقيع: ............................', style: st(9.5)),
             pw.SizedBox(height: d.gap * 0.75),
-            pw.Text('التاريخ: ............................', style: st(9.5)),
+            pw.Text('التاريخ: ${values['تاريخ_الاتفاقية']}', style: st(9.5)),
           ]),
         ),
       );
