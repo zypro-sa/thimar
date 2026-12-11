@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -88,5 +89,30 @@ void main() {
     final out = File('build/agreement_sample.pdf');
     await out.create(recursive: true);
     await out.writeAsBytes(bytes);
+  });
+
+  test('قالب العقد الفعلي: شهري وربع سنوي ودفعة واحدة', () async {
+    final tpl = AgreementTemplate.fromMap(
+        jsonDecode(File('test/fixtures/agreement_template.json').readAsStringSync()) as Map<String, dynamic>);
+    final inv = Investor(id: 'x', fullName: 'عبدالله بن محمد بن سعد الأحمد', phone: '0500000000', email: 'a@example.com',
+        nationality: 'سعودي', residence: 'محافظة الجبيل، المنطقة الشرقية', nationalId: '1000000001');
+    for (final (name, freq, months) in [('quarterly', 'quarterly', 24), ('monthly', 'monthly', 12), ('maturity', 'maturity', 12)]) {
+      final base = sampleContribution();
+      final c = Contribution(
+        id: 'ABCDEF12', investorId: 'x', investorName: inv.fullName, amount: 500000, startDate: base.startDate,
+        returnRate: 12, durationMonths: months, maturityDate: DateTime(2026, 1 + months, 10),
+        returnAmount: 500000 * 0.12 * months / 12, totalDue: 500000 + 500000 * 0.12 * months / 12,
+        status: 'pending', paid: 0, paymentFrequency: freq,
+      );
+      final schedule = ScheduleCalc.build(
+        amount: c.amount, rate: c.returnRate, start: c.startDate, months: c.durationMonths,
+        frequency: c.paymentFrequency, method: c.payoutMethod,
+      );
+      final bytes = await buildAgreementPdf(template: tpl, contribution: c, investor: inv, schedule: schedule);
+      expect(bytes.length, greaterThan(1000));
+      final out = File('build/contract_$name.pdf');
+      await out.create(recursive: true);
+      await out.writeAsBytes(bytes);
+    }
   });
 }

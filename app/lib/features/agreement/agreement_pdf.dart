@@ -16,7 +16,21 @@ const _muted = PdfColor.fromInt(0xFF5B6778);
 const _line = PdfColor.fromInt(0xFFE3E8F0);
 const _zebra = PdfColor.fromInt(0xFFF7F9FC);
 
-/// يبني اتفاقية المساهمة من القالب ببيانات المساهمة (A4، عربي)
+/// كثافة التخطيط: تُجرَّب بالترتيب حتى يقل عدد الصفحات. الخط لا يقل عن 10 نقاط.
+class _Density {
+  const _Density(this.body, this.intro, this.line, this.clauseGap, this.gap, this.margin, this.row, this.logo);
+  final double body, intro, line, clauseGap, gap, margin, row, logo;
+}
+
+const _densities = [
+  _Density(10.5, 11, 4, 8, 18, 40, 5, 64),
+  _Density(10.5, 10.5, 3, 6, 14, 36, 4.5, 58),
+  _Density(10, 10, 2.2, 4, 11, 32, 3.5, 52),
+  _Density(10, 10, 1.4, 3, 8, 28, 3, 46),
+];
+
+/// يبني اتفاقية المساهمة من القالب ببيانات المساهمة (A4، عربي).
+/// يُضغط التباعد تلقائياً إن كان ذلك يقلل عدد الصفحات، حتى لا يبقى جزء صغير في صفحة مستقلة.
 Future<Uint8List> buildAgreementPdf({
   required AgreementTemplate template,
   required Contribution contribution,
@@ -24,9 +38,35 @@ Future<Uint8List> buildAgreementPdf({
   List<ScheduleItem> schedule = const [],
   bool sample = false,
 }) async {
-  final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf'));
-  final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/IBMPlexSansArabic-Bold.ttf'));
-  final logo = pw.MemoryImage((await rootBundle.load('assets/brand/afnaar_mark.png')).buffer.asUint8List());
+  final fonts = (
+    pw.Font.ttf(await rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf')),
+    pw.Font.ttf(await rootBundle.load('assets/fonts/IBMPlexSansArabic-Bold.ttf')),
+    pw.MemoryImage((await rootBundle.load('assets/brand/afnaar_mark.png')).buffer.asUint8List()),
+  );
+  Uint8List? best;
+  var bestPages = 1 << 30;
+  for (final d in _densities) {
+    final (bytes, pages) = await _build(template, contribution, investor, schedule, sample, d, fonts);
+    if (pages < bestPages) {
+      best = bytes;
+      bestPages = pages;
+    }
+    if (pages == 1) break;
+  }
+  return best!;
+}
+
+Future<(Uint8List, int)> _build(
+  AgreementTemplate template,
+  Contribution contribution,
+  Investor? investor,
+  List<ScheduleItem> schedule,
+  bool sample,
+  _Density d,
+  (pw.Font, pw.Font, pw.MemoryImage) fonts,
+) async {
+  final (regular, bold, logo) = fonts;
+  var pageCount = 0;
 
   final values = agreementValues(contribution, investor, schedule);
   String f(String? s) => fillAgreement(s ?? '', values);
@@ -37,19 +77,19 @@ Future<Uint8List> buildAgreementPdf({
 
   pw.Widget signature(String party, String name, {String? capacity}) => pw.Expanded(
         child: pw.Container(
-          padding: const pw.EdgeInsets.all(12),
+          padding: pw.EdgeInsets.all(d.gap * 0.6),
           decoration: pw.BoxDecoration(border: pw.Border.all(color: _line), borderRadius: pw.BorderRadius.circular(6)),
           child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
             pw.Text(party, style: st(11, b: true, color: _navy)),
-            pw.SizedBox(height: 8),
+            pw.SizedBox(height: d.gap * 0.4),
             pw.Text('الاسم: $name', style: st(9.5)),
             if (capacity != null) ...[
-              pw.SizedBox(height: 4),
+              pw.SizedBox(height: 3),
               pw.Text(capacity, style: st(8.5, color: _muted)),
             ],
-            pw.SizedBox(height: 18),
+            pw.SizedBox(height: d.gap),
             pw.Text('التوقيع: ............................', style: st(9.5)),
-            pw.SizedBox(height: 14),
+            pw.SizedBox(height: d.gap * 0.75),
             pw.Text('التاريخ: ............................', style: st(9.5)),
           ]),
         ),
@@ -61,7 +101,7 @@ Future<Uint8List> buildAgreementPdf({
       pageTheme: pw.PageTheme(
         pageFormat: PdfPageFormat.a4,
         textDirection: pw.TextDirection.rtl,
-        margin: const pw.EdgeInsets.fromLTRB(40, 34, 40, 34),
+        margin: pw.EdgeInsets.fromLTRB(d.margin, d.margin * 0.85, d.margin, d.margin * 0.85),
         theme: pw.ThemeData.withFont(base: regular, bold: bold),
         buildBackground: (ctx) => pw.FullPage(
           ignoreMargins: true,
@@ -81,7 +121,9 @@ Future<Uint8List> buildAgreementPdf({
           ]),
         ),
       ),
-      footer: (ctx) => pw.Container(
+      footer: (ctx) {
+        if (ctx.pageNumber > pageCount) pageCount = ctx.pageNumber;
+        return pw.Container(
         padding: const pw.EdgeInsets.only(top: 8),
         decoration: const pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: _line))),
         child: pw.Row(children: [
@@ -89,10 +131,11 @@ Future<Uint8List> buildAgreementPdf({
           pw.Spacer(),
           pw.Text('صفحة ${ctx.pageNumber} من ${ctx.pagesCount}', style: st(7.5, color: _muted)),
         ]),
-      ),
+      );
+      },
       build: (ctx) => [
         pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
-          pw.Image(logo, width: 64),
+          pw.Image(logo, width: d.logo),
           pw.SizedBox(width: 12),
           pw.Expanded(
             child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
@@ -109,14 +152,14 @@ Future<Uint8List> buildAgreementPdf({
             ]),
           ),
         ]),
-        pw.SizedBox(height: 18),
+        pw.SizedBox(height: d.gap),
         if ((template.intro ?? '').trim().isNotEmpty) ...[
-          pw.Text(f(template.intro), style: st(11, height: 4), textAlign: pw.TextAlign.justify),
-          pw.SizedBox(height: 12),
+          pw.Text(f(template.intro), style: st(d.intro, height: d.line), textAlign: pw.TextAlign.justify),
+          pw.SizedBox(height: d.gap * 0.6),
         ],
         for (var i = 0; i < template.clauses.length; i++) ...[
           pw.Padding(
-            padding: const pw.EdgeInsets.only(top: 8, bottom: 4),
+            padding: pw.EdgeInsets.only(top: d.clauseGap, bottom: d.clauseGap / 2),
             child: pw.Row(children: [
               pw.Container(width: 3, height: 13, color: _orange),
               pw.SizedBox(width: 6),
@@ -128,26 +171,20 @@ Future<Uint8List> buildAgreementPdf({
               ),
             ]),
           ),
-          pw.Text(f(template.clauses[i].body), style: st(10.5, height: 4), textAlign: pw.TextAlign.justify),
+          pw.Text(f(template.clauses[i].body), style: st(d.body, height: d.line), textAlign: pw.TextAlign.justify),
         ],
         if ((template.closing ?? '').trim().isNotEmpty) ...[
-          pw.SizedBox(height: 14),
-          pw.Text(f(template.closing), style: st(10.5, height: 4)),
+          pw.SizedBox(height: d.gap * 0.7),
+          pw.Text(f(template.closing), style: st(d.body, height: d.line)),
         ],
-        pw.SizedBox(height: 22),
-        pw.Row(children: [
-          signature('الطرف الأول', companySignatory, capacity: 'ممثلاً عن $companyName'),
-          pw.SizedBox(width: 14),
-          signature('الطرف الثاني', values['اسم_المساهم']!),
-        ]),
         if (schedule.isNotEmpty) ...[
-          pw.SizedBox(height: 22),
+          pw.SizedBox(height: d.gap),
           pw.Row(children: [
             pw.Container(width: 3, height: 13, color: _orange),
             pw.SizedBox(width: 6),
-            pw.Text('ملحق: جدول الدفعات', style: st(11.5, b: true, color: _navy)),
+            pw.Text('جدول الدفعات', style: st(11.5, b: true, color: _navy)),
           ]),
-          pw.SizedBox(height: 8),
+          pw.SizedBox(height: d.gap * 0.45),
           pw.Container(
             color: _navy,
             padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
@@ -161,7 +198,7 @@ Future<Uint8List> buildAgreementPdf({
           ),
           for (var r = 0; r < schedule.length; r++)
             pw.Container(
-              padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+              padding: pw.EdgeInsets.symmetric(horizontal: 6, vertical: d.row),
               decoration: pw.BoxDecoration(
                 color: r.isOdd ? _zebra : PdfColors.white,
                 border: const pw.Border(bottom: pw.BorderSide(color: _line, width: 0.6)),
@@ -186,10 +223,17 @@ Future<Uint8List> buildAgreementPdf({
             ]),
           ),
         ],
+        pw.SizedBox(height: d.gap * 1.2),
+        pw.Row(children: [
+          signature('الطرف الأول', companySignatory, capacity: 'ممثلاً عن $companyName'),
+          pw.SizedBox(width: 14),
+          signature('الطرف الثاني', values['اسم_المساهم']!),
+        ]),
       ],
     ),
   );
-  return doc.save();
+  final bytes = await doc.save();
+  return (bytes, pageCount);
 }
 
 /// مساهمة تجريبية لمعاينة القالب
