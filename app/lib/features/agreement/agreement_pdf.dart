@@ -35,7 +35,7 @@ Future<Uint8List> buildAgreementPdf({
   pw.TextStyle st(double size, {bool b = false, PdfColor color = _ink, double? height}) => pw.TextStyle(
       fontSize: size, fontWeight: b ? pw.FontWeight.bold : pw.FontWeight.normal, color: color, lineSpacing: height);
 
-  pw.Widget signature(String party, String name) => pw.Expanded(
+  pw.Widget signature(String party, String name, {String? capacity}) => pw.Expanded(
         child: pw.Container(
           padding: const pw.EdgeInsets.all(12),
           decoration: pw.BoxDecoration(border: pw.Border.all(color: _line), borderRadius: pw.BorderRadius.circular(6)),
@@ -43,6 +43,10 @@ Future<Uint8List> buildAgreementPdf({
             pw.Text(party, style: st(11, b: true, color: _navy)),
             pw.SizedBox(height: 8),
             pw.Text('الاسم: $name', style: st(9.5)),
+            if (capacity != null) ...[
+              pw.SizedBox(height: 4),
+              pw.Text(capacity, style: st(8.5, color: _muted)),
+            ],
             pw.SizedBox(height: 18),
             pw.Text('التوقيع: ............................', style: st(9.5)),
             pw.SizedBox(height: 14),
@@ -132,7 +136,7 @@ Future<Uint8List> buildAgreementPdf({
         ],
         pw.SizedBox(height: 22),
         pw.Row(children: [
-          signature('الطرف الأول', companyName),
+          signature('الطرف الأول', companySignatory, capacity: 'ممثلاً عن $companyName'),
           pw.SizedBox(width: 14),
           signature('الطرف الثاني', values['اسم_المساهم']!),
         ]),
