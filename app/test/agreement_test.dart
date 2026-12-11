@@ -58,6 +58,14 @@ void main() {
       expect(fillAgreement('{{آيبان_المساهم}}', values).contains('.'), isTrue);
     });
 
+    test('رقم العقد', () {
+      expect(fillAgreement('{{رقم_العقد}}', values), c.contractRef);
+      expect(Contribution(id: 'abcdef123456', investorId: 'x', investorName: 'x', amount: 1, startDate: DateTime(2026),
+              returnRate: 1, durationMonths: 1, maturityDate: DateTime(2026, 2), returnAmount: 0, totalDue: 1,
+              status: 'active', paid: 0, contractNo: '2026-0007')
+          .contractRef, '2026-0007');
+    });
+
     test('ترقيم البنود', () {
       expect(clauseOrdinal(0), 'البند الأول');
       expect(clauseOrdinal(2), 'البند الثالث');

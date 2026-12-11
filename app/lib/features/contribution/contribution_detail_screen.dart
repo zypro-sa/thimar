@@ -79,6 +79,7 @@ class ContributionDetailScreen extends ConsumerWidget {
                 Panel(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                   child: Column(children: [
+                    InfoRow('رقم العقد', c.contractRef),
                     InfoRow('مبلغ المساهمة', '${money(c.amount)} ر.س'),
                     InfoRow('تاريخ المساهمة', date(c.startDate)),
                     InfoRow('نسبة العائد السنوية', '${money(c.returnRate)}%'),

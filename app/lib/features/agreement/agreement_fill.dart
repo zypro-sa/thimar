@@ -9,6 +9,7 @@ const companySignatory = 'مبارك بن راشد بن علي الغنام';
 
 /// المتغيرات المتاحة في قالب الاتفاقية، بالترتيب الذي يظهر في المحرر
 const agreementVariables = {
+  'رقم_العقد': 'رقم العقد',
   'تاريخ_الاتفاقية': 'تاريخ اليوم',
   'اسم_المؤسسة': 'اسم المؤسسة',
   'اسم_المساهم': 'اسم المساهم',
@@ -38,6 +39,7 @@ const _blank = '..................';
 Map<String, String> agreementValues(Contribution c, Investor? inv, List<ScheduleItem> schedule, {DateTime? today}) {
   String v(String? s) => (s == null || s.trim().isEmpty) ? _blank : s.trim();
   return {
+    'رقم_العقد': c.contractRef,
     'تاريخ_الاتفاقية': date(today ?? DateTime.now()),
     'اسم_المؤسسة': companyName,
     'اسم_المساهم': v(inv?.fullName ?? c.investorName),
