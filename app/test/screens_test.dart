@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:thimar/core/theme.dart';
 import 'package:thimar/data/models.dart';
 import 'package:thimar/data/providers.dart';
+import 'package:thimar/features/agreement/contract_snapshot.dart';
+import 'package:thimar/features/agreement/sign_screen.dart';
 import 'package:thimar/features/agreement/template_editor_screen.dart';
 import 'package:thimar/features/contribution/contribution_detail_screen.dart';
 import 'package:thimar/features/investor/portfolio_screen.dart';
@@ -26,13 +28,13 @@ import 'package:thimar/features/team/team_screen.dart';
 final _now = DateTime.now();
 
 Contribution _c(String id, String inv, String name, double amount, int months, DateTime start, double paid,
-    {String status = 'active', String? agreementPath, String? approvalNote}) {
+    {String status = 'active', String? agreementPath, String? approvalNote, Map<String, dynamic>? snapshot, String? hash}) {
   final ret = amount * 12 / 100 * months / 12;
   return Contribution(
     id: id, investorId: inv, investorName: name, amount: amount, startDate: start, returnRate: 12,
     durationMonths: months, maturityDate: DateTime(start.year, start.month + months, start.day),
     returnAmount: ret, totalDue: amount + ret, status: status, paid: paid,
-    agreementPath: agreementPath, approvalNote: approvalNote,
+    agreementPath: agreementPath, approvalNote: approvalNote, contractSnapshot: snapshot, contractHash: hash,
     notes: id == '1' ? 'ملاحظة تجريبية طويلة قليلاً للتأكد من التفاف النص داخل الصف' : null,
   );
 }
@@ -54,6 +56,26 @@ final _contributions = [
   _c('6', 'c', 'فهد ناصر', 300000, 12, DateTime(_now.year, _now.month, 1), 0, status: 'pending'),
   _c('7', 'b', 'عبدالرحمن سالم', 80000, 6, DateTime(_now.year, _now.month, 1), 0,
       status: 'pending', agreementPath: '7/signed.pdf', approvalNote: 'التوقيع غير واضح في الصفحة الثانية'),
+  _c('8', 'a', 'محمد عبدالله الأحمد', 150000, 12, DateTime(_now.year, _now.month, 1), 0,
+      status: 'pending', snapshot: _snap.toMap(), hash: _snap.hash),
+];
+
+final _snap = ContractSnapshot(
+  title: 'عقد استثمار',
+  intro: 'إنه في يوم 11/12/2026 تم تحرير هذا العقد بين مؤسسة أفنار ومحمد عبدالله الأحمد.',
+  clauses: [for (var i = 0; i < 8; i++) AgreementClause('بند ${i + 1}', 'نص البند ${'طويل ' * 30}')],
+  closing: '',
+  schedule: [ScheduleItem(seq: 1, dueDate: DateTime(2027, 3, 1), amount: 50000)],
+  contractNo: '2026-0008',
+  date: '11/12/2026',
+  investorName: 'محمد عبدالله الأحمد',
+  signatory: 'مبارك بن راشد بن علي الغنام',
+  company: 'مؤسسة أفنار للعقارات والمقاولات',
+);
+
+final _sigs = [
+  ContractSignature(party: 'first', signerName: 'مبارك بن راشد بن علي الغنام', signedAt: DateTime(2026, 12, 11, 10),
+      signaturePng: 'x', verification: 'password', contractHash: _snap.hash),
 ];
 
 final _payments = [
@@ -91,6 +113,7 @@ List<Override> _overrides({bool owner = true}) => [
             ],
             closing: 'والله ولي التوفيق.',
           )),
+      signaturesProvider.overrideWith((ref, id) async => id == '8' ? _sigs : const []),
       openScheduleProvider.overrideWith((ref) async => _schedule.where((x) => x.status != 'paid').toList()),
     ];
 
@@ -158,6 +181,10 @@ void main() {
     'مساهمة بانتظار الاتفاقية': (const ContributionDetailScreen(contributionId: '6'), true),
     'مساهمة مرفقة الاتفاقية مع ملاحظة': (const ContributionDetailScreen(contributionId: '7'), true),
     'قالب الاتفاقية': (const TemplateEditorScreen(), true),
+    'مساهمة مرسلة للتوقيع (المالك)': (const ContributionDetailScreen(contributionId: '8'), true),
+    'مساهمة مرسلة للتوقيع (المساهم)': (const ContributionDetailScreen(contributionId: '8'), false),
+    'شاشة التوقيع (المساهم)': (const SignScreen(contributionId: '8', party: 'second'), false),
+    'شاشة التوقيع الحضوري': (const SignScreen(contributionId: '8', party: 'second', inPerson: true), true),
     'مساهمة جديدة': (const ContributionFormScreen(investorId: 'a'), true),
     'مساهم جديد': (const InvestorFormScreen(), true),
     'تعديل مساهم': (const InvestorFormScreen(investorId: 'a'), true),
@@ -259,7 +286,8 @@ void main() {
   testWidgets('مساهمة معلّقة: خطوات الاعتماد وزر الاعتماد معطّل قبل الإرفاق', (tester) async {
     await _pump(tester, const ContributionDetailScreen(contributionId: '6'));
     expect(find.text('بانتظار الاعتماد'), findsWidgets);
-    expect(find.text('إرفاق الاتفاقية الموقعة'), findsOneWidget);
+    expect(find.text('أو: إرفاق نسخة موقعة يدوياً'), findsOneWidget);
+    expect(find.text('إرسال للتوقيع الإلكتروني'), findsOneWidget);
     final approve = tester.widget<ButtonStyleButton>(
         find.ancestor(of: find.text('اعتماد'), matching: find.bySubtype<ButtonStyleButton>()).first);
     expect(approve.onPressed, isNull);
@@ -275,5 +303,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('البند الثالث'), findsOneWidget);
     expect(find.text('حفظ القالب'), findsOneWidget);
+  });
+
+  testWidgets('شاشة التوقيع: الإقرار يتفعّل بعد التمرير لآخر العقد', (tester) async {
+    await _pump(tester, const SignScreen(contributionId: '8', party: 'second'), owner: false);
+    expect(find.text('مرّر لآخر العقد لتفعيل الإقرار'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -6000));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('أقر بأني قرأت العقد'), findsOneWidget);
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    final btn = tester.widget<ButtonStyleButton>(
+        find.ancestor(of: find.textContaining('توقيع العقد'), matching: find.bySubtype<ButtonStyleButton>()).first);
+    expect(btn.onPressed, isNotNull);
+  });
+
+  testWidgets('المساهم يرى «عقد بانتظار توقيعك» وزر التوقيع', (tester) async {
+    await _pump(tester, const ContributionDetailScreen(contributionId: '8'), owner: false);
+    expect(find.text('عقد بانتظار توقيعك'), findsOneWidget);
+    expect(find.text('توقيع'), findsOneWidget);
   });
 }

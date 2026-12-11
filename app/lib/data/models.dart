@@ -119,6 +119,9 @@ class Contribution {
     this.approvedAt,
     this.approvalNote,
     this.contractNo,
+    this.contractSnapshot,
+    this.contractHash,
+    this.sentForSigningAt,
     this.createdAt,
   });
 
@@ -140,6 +143,12 @@ class Contribution {
 
   /// رقم العقد التسلسلي (2026-0001)، يُعيَّن تلقائياً عند الإنشاء
   final String? contractNo;
+
+  /// العقد المجمّد بعد «إرسال للتوقيع» وبصمته
+  final Map<String, dynamic>? contractSnapshot;
+  final String? contractHash;
+  final DateTime? sentForSigningAt;
+  bool get isSentForSigning => contractSnapshot != null;
 
   /// رقم العقد، أو أول 8 أحرف من المعرّف للمساهمات القديمة
   String get contractRef => contractNo ?? (id.length >= 8 ? id.substring(0, 8).toUpperCase() : id);
@@ -232,6 +241,9 @@ class Contribution {
         approvedAt: m['approved_at'] == null ? null : DateTime.parse(m['approved_at'] as String).toLocal(),
         approvalNote: m['approval_note'] as String?,
         contractNo: m['contract_no'] as String?,
+        contractSnapshot: (m['contract_snapshot'] as Map?)?.cast<String, dynamic>(),
+        contractHash: m['contract_hash'] as String?,
+        sentForSigningAt: m['sent_for_signing_at'] == null ? null : DateTime.parse(m['sent_for_signing_at'] as String).toLocal(),
         createdAt: m['created_at'] == null ? null : DateTime.parse(m['created_at'] as String).toLocal(),
       );
 }
