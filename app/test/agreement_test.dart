@@ -113,6 +113,10 @@ void main() {
       final out = File('build/contract_$name.pdf');
       await out.create(recursive: true);
       await out.writeAsBytes(bytes);
+      final pages = RegExp(r'/Type\s*/Page[^s]').allMatches(latin1.decode(bytes)).length;
+      // يظهر في ملخص الفحص الآلي
+      // ignore: avoid_print
+      print('::notice title=contract_$name::pages=$pages schedule=${schedule.length}');
     }
   });
 }
