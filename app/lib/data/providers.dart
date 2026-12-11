@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../features/agreement/contract_snapshot.dart';
 import 'models.dart';
 import 'repository.dart';
 
@@ -127,6 +128,11 @@ final agreementTemplateProvider = FutureProvider<AgreementTemplate>((ref) {
 });
 
 /// يحدّث كل البيانات بعد أي إضافة أو تعديل
+final signaturesProvider = FutureProvider.family<List<ContractSignature>, String>((ref, id) {
+  ref.watch(sessionUserProvider);
+  return ref.watch(repoProvider).signatures(id);
+});
+
 void refreshAll(WidgetRef ref) {
   ref.invalidate(investorsProvider);
   ref.invalidate(investorProvider);
@@ -140,4 +146,5 @@ void refreshAll(WidgetRef ref) {
   ref.invalidate(teamProvider);
   ref.invalidate(scheduleProvider);
   ref.invalidate(openScheduleProvider);
+  ref.invalidate(signaturesProvider);
 }

@@ -9,6 +9,7 @@ import 'features/app_shell.dart';
 import 'features/auth/login_screen.dart';
 import 'features/contribution/contribution_detail_screen.dart';
 import 'core/permissions.dart';
+import 'features/agreement/sign_screen.dart';
 import 'features/agreement/template_editor_screen.dart';
 import 'features/home_gate.dart';
 import 'features/notifications/notification_settings_screen.dart';
@@ -103,6 +104,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/contributions/new',
             builder: (_, s) =>
                 RequirePerm(Perm.contributionsAdd, child: ContributionFormScreen(investorId: s.uri.queryParameters['investor'])),
+          ),
+          GoRoute(
+            path: '/contributions/:id/sign',
+            builder: (_, s) => SignScreen(
+              contributionId: s.pathParameters['id']!,
+              party: s.uri.queryParameters['party'] == 'first' ? 'first' : 'second',
+              inPerson: s.uri.queryParameters['inPerson'] == '1',
+            ),
           ),
           GoRoute(
             path: '/contributions/:id',

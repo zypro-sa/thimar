@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -11,9 +12,11 @@ import '../../data/providers.dart';
 import '../../widgets/common.dart';
 import '../contribution/proof.dart';
 import 'agreement_pdf.dart';
+import 'contract_snapshot.dart';
 
 /// بطاقة الاتفاقية في صفحة المساهمة:
-/// ١) تنزيل الاتفاقية للتوقيع  ٢) إرفاق الموقعة  ٣) الاعتماد أو الإرجاع للتصحيح
+/// إما توقيع إلكتروني (إرسال للتوقيع ← توقيع الطرفين) أو تنزيل وإرفاق نسخة موقعة يدوياً،
+/// ثم الاعتماد أو الإرجاع للتصحيح.
 class AgreementCard extends ConsumerStatefulWidget {
   const AgreementCard(this.c, {super.key});
   final Contribution c;
@@ -25,29 +28,77 @@ class AgreementCard extends ConsumerStatefulWidget {
 class _AgreementCardState extends ConsumerState<AgreementCard> {
   bool _busy = false;
 
+  /// بيانات العقد من القالب الحالي (قبل الإرسال للتوقيع)
+  Future<ContractSnapshot> _freshSnapshot() async {
+    final repo = ref.read(repoProvider);
+    final c = widget.c;
+    final results = await Future.wait<Object?>([
+      repo.agreementTemplate(),
+      ref.read(canProvider(Perm.investorsView)) ? repo.investor(c.investorId) : repo.myInvestor(),
+      repo.schedule(c.id),
+    ]);
+    return ContractSnapshot.fromTemplate(
+      results[0] as AgreementTemplate,
+      c,
+      results[1] as Investor?,
+      results[2] as List<ScheduleItem>,
+    );
+  }
+
   Future<void> _download() async {
     setState(() => _busy = true);
     try {
-      final repo = ref.read(repoProvider);
       final c = widget.c;
-      final results = await Future.wait<Object?>([
-        repo.agreementTemplate(),
-        ref.read(canProvider(Perm.investorsView)) ? repo.investor(c.investorId) : repo.myInvestor(),
-        repo.schedule(c.id),
-      ]);
-      final bytes = await buildAgreementPdf(
-        template: results[0] as AgreementTemplate,
-        contribution: c,
-        investor: results[1] as Investor?,
-        schedule: results[2] as List<ScheduleItem>,
-      );
+      final bytes = c.isSentForSigning
+          ? await buildContractPdf(
+              ContractSnapshot.fromMap(c.contractSnapshot!),
+              signatures: await ref.read(repoProvider).signatures(c.id),
+            )
+          : await buildContractPdf(await _freshSnapshot());
       await Printing.sharePdf(bytes: bytes, filename: 'contract-${c.contractRef}.pdf');
     } catch (_) {
-      if (mounted) showMessage(context, 'تعذّر إنشاء الاتفاقية', error: true);
+      if (mounted) showMessage(context, 'تعذّر إنشاء العقد', error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  Future<void> _sendForSigning() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إرسال للتوقيع الإلكتروني'),
+        content: Text(
+          'يُجمَّد نص العقد بالقالب والبيانات الحالية، ويصل للمساهم إشعار لمراجعته وتوقيعه. '
+          'أي تعديل لاحق على المساهمة قبل التوقيع يلغي الإرسال.',
+          style: TextStyle(color: context.palette.muted),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('تراجع')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(100, 44)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('إرسال'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(repoProvider).sendForSigning(widget.c.id, await _freshSnapshot());
+      refreshAll(ref);
+      if (mounted) showMessage(context, 'أُرسل العقد للتوقيع');
+    } catch (e) {
+      final msg = e.toString().contains('already_signed') ? 'بدأ التوقيع على هذا العقد' : 'تعذّر الإرسال';
+      if (mounted) showMessage(context, msg, error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _openSign(String party, {bool inPerson = false}) =>
+      context.push('/contributions/${widget.c.id}/sign?party=$party${inPerson ? '&inPerson=1' : ''}');
 
   Future<void> _upload() async {
     final picked = await pickProof(context);
@@ -108,7 +159,7 @@ class _AgreementCardState extends ConsumerState<AgreementCard> {
       refreshAll(ref);
       if (mounted) showMessage(context, 'تم اعتماد المساهمة وأصبحت نشطة');
     } catch (e) {
-      final msg = e.toString().contains('no_agreement') ? 'أرفق الاتفاقية الموقعة أولاً' : 'تعذّر الاعتماد';
+      final msg = e.toString().contains('no_agreement') ? 'يلزم توقيع الطرفين أو إرفاق نسخة موقعة' : 'تعذّر الاعتماد';
       if (mounted) showMessage(context, msg, error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -175,13 +226,55 @@ class _AgreementCardState extends ConsumerState<AgreementCard> {
     );
   }
 
+  /// سطر حالة توقيع طرف واحد
+  Widget _signRow(String party, String name, ContractSignature? sig, {List<Widget> actions = const []}) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(children: [
+        Container(
+          width: 26,
+          height: 26,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: sig != null ? p.okBg : p.neutralBg, shape: BoxShape.circle),
+          child: Icon(sig != null ? Icons.check : Icons.draw_outlined, size: 15, color: sig != null ? p.okFg : p.neutralFg),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('$party: $name', style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(
+              sig == null
+                  ? 'بانتظار التوقيع'
+                  : 'وُقّع ${sig.signedAtLabel}${sig.inPerson ? ' · حضورياً بحضور ${sig.witnessName ?? ''}' : ''}',
+              style: TextStyle(fontSize: 12, color: p.muted),
+            ),
+          ]),
+        ),
+        ...actions,
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final c = widget.c;
     final canAttach = ref.watch(canProvider(Perm.contributionsAdd)) || ref.watch(canProvider(Perm.contributionsEdit));
     final canApprove = ref.watch(canProvider(Perm.contributionsApprove));
+    final isInvestor = ref.watch(profileProvider).valueOrNull?.role == 'investor';
     final attached = c.agreementPath != null;
+    final sigs = c.isSentForSigning ? (ref.watch(signaturesProvider(c.id)).valueOrNull ?? const []) : const <ContractSignature>[];
+    ContractSignature? sigOf(String party) {
+      for (final x in sigs) {
+        if (x.party == party) return x;
+      }
+      return null;
+    }
+
+    final first = sigOf('first'), second = sigOf('second');
+    final fullySigned = first != null && second != null;
+    final snap = c.isSentForSigning ? ContractSnapshot.fromMap(c.contractSnapshot!) : null;
 
     if (!c.isPending) {
       return Panel(
@@ -190,14 +283,14 @@ class _AgreementCardState extends ConsumerState<AgreementCard> {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('الاتفاقية', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text(fullySigned ? 'العقد (موقّع إلكترونياً)' : 'العقد', style: const TextStyle(fontWeight: FontWeight.w700)),
               Text(
-                c.approvedAt != null ? 'معتمدة في ${date(c.approvedAt!)}' : 'مساهمة قائمة قبل نظام الاعتماد',
+                c.approvedAt != null ? 'معتمد في ${date(c.approvedAt!)}' : 'مساهمة قائمة قبل نظام الاعتماد',
                 style: TextStyle(fontSize: 12, color: p.muted),
               ),
             ]),
           ),
-          if (attached) TextButton(onPressed: _openSigned, child: const Text('الموقعة')),
+          if (attached) TextButton(onPressed: _openSigned, child: const Text('المرفق')),
           TextButton(onPressed: _busy ? null : _download, child: const Text('تنزيل')),
         ]),
       );
@@ -212,14 +305,20 @@ class _AgreementCardState extends ConsumerState<AgreementCard> {
           Icon(Icons.hourglass_top_rounded, color: p.soonFg),
           const SizedBox(width: 8),
           Expanded(
-            child: Text('بانتظار الاعتماد',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: p.soonFg)),
+            child: Text(
+              isInvestor && snap != null && second == null ? 'عقد بانتظار توقيعك' : 'بانتظار الاعتماد',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: p.soonFg),
+            ),
           ),
+          TextButton(onPressed: _busy ? null : _download, child: const Text('عرض PDF')),
         ]),
-        const SizedBox(height: 4),
-        Text('لا تصبح المساهمة نشطة ولا تُسجَّل عليها دفعات حتى تُرفق الاتفاقية الموقعة وتُعتمد.',
-            style: TextStyle(fontSize: 12, color: p.soonFg)),
-        if (c.approvalNote != null) ...[
+        Text(
+          isInvestor
+              ? 'راجع العقد ثم وقّعه من حسابك. تصبح المساهمة نشطة بعد توقيع الطرفين واعتماد المؤسسة.'
+              : 'لا تصبح المساهمة نشطة ولا تُسجَّل عليها دفعات حتى يُوقَّع العقد ويُعتمد.',
+          style: TextStyle(fontSize: 12, color: p.soonFg),
+        ),
+        if (c.approvalNote != null && !isInvestor) ...[
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(10),
@@ -228,27 +327,54 @@ class _AgreementCardState extends ConsumerState<AgreementCard> {
           ),
         ],
         const SizedBox(height: 6),
-        _step(1, 'تنزيل الاتفاقية وتوقيعها',
-            done: attached,
-            trailing: TextButton(onPressed: _busy ? null : _download, child: const Text('تنزيل PDF'))),
-        _step(2, attached ? 'الاتفاقية الموقعة مرفقة' : 'إرفاق الاتفاقية الموقعة',
-            done: attached,
-            sub: attached ? 'صورة أو PDF' : null,
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (attached) TextButton(onPressed: _openSigned, child: const Text('عرض')),
-              if (canAttach)
-                TextButton(
-                  onPressed: _busy ? null : _upload,
-                  child: Text(attached ? 'استبدال' : 'إرفاق'),
-                ),
-            ])),
-        _step(3, 'اعتماد المالك أو المدير المختص', done: false),
+        if (snap != null) ...[
+          _signRow('الطرف الأول', snap.signatory, first, actions: [
+            if (first == null && canApprove)
+              TextButton(onPressed: _busy ? null : () => _openSign('first'), child: const Text('توقيع')),
+          ]),
+          _signRow('الطرف الثاني', snap.investorName, second, actions: [
+            if (second == null && isInvestor)
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(80, 38)),
+                onPressed: _busy ? null : () => _openSign('second'),
+                child: const Text('توقيع'),
+              ),
+            if (second == null && !isInvestor && canAttach)
+              TextButton(
+                onPressed: _busy ? null : () => _openSign('second', inPerson: true),
+                child: const Text('توقيع حضوري'),
+              ),
+          ]),
+          if (!isInvestor)
+            Text('أُرسل للتوقيع ${c.sentForSigningAt == null ? '' : date(c.sentForSigningAt!)}',
+                style: TextStyle(fontSize: 11.5, color: p.muted)),
+        ] else if (!isInvestor) ...[
+          if (canAttach)
+            FilledButton.icon(
+              onPressed: _busy ? null : _sendForSigning,
+              icon: const Icon(Icons.draw_outlined),
+              label: const Text('إرسال للتوقيع الإلكتروني'),
+            ),
+          const SizedBox(height: 4),
+          _step(1, attached ? 'نسخة موقعة يدوياً مرفقة' : 'أو: إرفاق نسخة موقعة يدوياً',
+              done: attached,
+              sub: attached ? 'صورة أو PDF' : 'نزّل العقد ووقّعه ورقياً ثم أرفقه',
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (attached) TextButton(onPressed: _openSigned, child: const Text('عرض')),
+                if (canAttach)
+                  TextButton(onPressed: _busy ? null : _upload, child: Text(attached ? 'استبدال' : 'إرفاق')),
+              ])),
+        ] else
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text('سيصلك إشعار عندما يكون العقد جاهزاً للتوقيع.', style: TextStyle(fontSize: 12.5, color: p.muted)),
+          ),
         if (canApprove) ...[
           const SizedBox(height: 6),
           Row(children: [
             Expanded(
               child: FilledButton.icon(
-                onPressed: _busy || !attached ? null : _approve,
+                onPressed: _busy || !(attached || fullySigned) ? null : _approve,
                 icon: const Icon(Icons.verified_outlined),
                 label: const Text('اعتماد'),
               ),
@@ -256,10 +382,11 @@ class _AgreementCardState extends ConsumerState<AgreementCard> {
             const SizedBox(width: 10),
             OutlinedButton(onPressed: _busy ? null : _return, child: const Text('إرجاع للتصحيح')),
           ]),
-          if (!attached)
+          if (!(attached || fullySigned))
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text('الاعتماد متاح بعد إرفاق الاتفاقية الموقعة.', style: TextStyle(fontSize: 12, color: p.soonFg)),
+              child: Text('الاعتماد متاح بعد توقيع الطرفين أو إرفاق نسخة موقعة.',
+                  style: TextStyle(fontSize: 12, color: p.soonFg)),
             ),
         ],
         const SizedBox(height: 4),

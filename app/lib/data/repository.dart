@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/format.dart';
+import '../features/agreement/contract_snapshot.dart';
 import 'models.dart';
 
 /// كل التعامل مع قاعدة البيانات في مكان واحد.
@@ -302,6 +303,46 @@ class Repository {
 
   Future<void> returnContribution(String id, String note) =>
       _db.rpc('return_contribution', params: {'p_id': id, 'p_note': note});
+
+  // ---------- التوقيع الإلكتروني ----------
+  Future<void> sendForSigning(String id, ContractSnapshot snap) => _db.rpc('send_for_signing', params: {
+        'p_id': id,
+        'p_snapshot': snap.toMap(),
+        'p_hash': snap.hash,
+      });
+
+  Future<List<ContractSignature>> signatures(String contributionId) async {
+    final rows = await _db
+        .from('contract_signatures')
+        .select()
+        .eq('contribution_id', contributionId)
+        .order('signed_at', ascending: true);
+    return rows.map(ContractSignature.fromMap).toList();
+  }
+
+  /// يتحقق من كلمة مرور المستخدم الحالي (يجدد الجلسة، والخادم يشترط ذلك خلال 15 دقيقة)
+  Future<void> confirmPassword(String password) async {
+    final email = _db.auth.currentUser?.email;
+    if (email == null) throw Exception('no_email');
+    await _db.auth.signInWithPassword(email: email, password: password);
+  }
+
+  Future<void> signContract({
+    required String contributionId,
+    required String party,
+    required String signaturePngBase64,
+    required String hash,
+    bool inPerson = false,
+    String? userAgent,
+  }) =>
+      _db.rpc('sign_contract', params: {
+        'p_id': contributionId,
+        'p_party': party,
+        'p_signature': signaturePngBase64,
+        'p_hash': hash,
+        'p_in_person': inPerson,
+        'p_user_agent': userAgent,
+      });
 
   // ---------- الإشعارات ----------
   Stream<List<AppNotification>> notificationsStream() {

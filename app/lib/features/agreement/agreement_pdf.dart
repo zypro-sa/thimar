@@ -4,9 +4,12 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'dart:convert';
+
 import '../../core/format.dart';
 import '../../data/models.dart';
 import 'agreement_fill.dart';
+import 'contract_snapshot.dart';
 
 const _navy = PdfColor.fromInt(0xFF0B3A6E);
 const _navySoft = PdfColor.fromInt(0xFFE8EEF7);
@@ -30,12 +33,20 @@ const _densities = [
 ];
 
 /// يبني اتفاقية المساهمة من القالب ببيانات المساهمة (A4، عربي).
-/// يُضغط التباعد تلقائياً إن كان ذلك يقلل عدد الصفحات، حتى لا يبقى جزء صغير في صفحة مستقلة.
 Future<Uint8List> buildAgreementPdf({
   required AgreementTemplate template,
   required Contribution contribution,
   Investor? investor,
   List<ScheduleItem> schedule = const [],
+  bool sample = false,
+}) =>
+    buildContractPdf(ContractSnapshot.fromTemplate(template, contribution, investor, schedule), sample: sample);
+
+/// يبني العقد من نسخته المجمّدة، مع التوقيعات الإلكترونية وسجلها إن وُجدت.
+/// يُضغط التباعد تلقائياً إن كان ذلك يقلل عدد الصفحات، حتى لا يبقى جزء صغير في صفحة مستقلة.
+Future<Uint8List> buildContractPdf(
+  ContractSnapshot snap, {
+  List<ContractSignature> signatures = const [],
   bool sample = false,
 }) async {
   final fonts = (
@@ -46,7 +57,7 @@ Future<Uint8List> buildAgreementPdf({
   Uint8List? best;
   var bestPages = 1 << 30;
   for (final d in _densities) {
-    final (bytes, pages) = await _build(template, contribution, investor, schedule, sample, d, fonts);
+    final (bytes, pages) = await _build(snap, signatures, sample, d, fonts);
     if (pages < bestPages) {
       best = bytes;
       bestPages = pages;
@@ -57,25 +68,27 @@ Future<Uint8List> buildAgreementPdf({
 }
 
 Future<(Uint8List, int)> _build(
-  AgreementTemplate template,
-  Contribution contribution,
-  Investor? investor,
-  List<ScheduleItem> schedule,
+  ContractSnapshot snap,
+  List<ContractSignature> signatures,
   bool sample,
   _Density d,
   (pw.Font, pw.Font, pw.MemoryImage) fonts,
 ) async {
   final (regular, bold, logo) = fonts;
   var pageCount = 0;
-
-  final values = agreementValues(contribution, investor, schedule);
-  String f(String? s) => fillAgreement(s ?? '', values);
-  final ref = contribution.contractRef;
+  final schedule = snap.schedule;
+  final ref = snap.contractNo;
+  ContractSignature? sigOf(String party) {
+    for (final x in signatures) {
+      if (x.party == party) return x;
+    }
+    return null;
+  }
 
   pw.TextStyle st(double size, {bool b = false, PdfColor color = _ink, double? height}) => pw.TextStyle(
       fontSize: size, fontWeight: b ? pw.FontWeight.bold : pw.FontWeight.normal, color: color, lineSpacing: height);
 
-  pw.Widget signature(String party, String name, {String? capacity}) => pw.Expanded(
+  pw.Widget signature(String party, String name, ContractSignature? sig, {String? capacity}) => pw.Expanded(
         child: pw.Container(
           padding: pw.EdgeInsets.all(d.gap * 0.6),
           decoration: pw.BoxDecoration(border: pw.Border.all(color: _line), borderRadius: pw.BorderRadius.circular(6)),
@@ -87,15 +100,25 @@ Future<(Uint8List, int)> _build(
               pw.SizedBox(height: 3),
               pw.Text(capacity, style: st(8.5, color: _muted)),
             ],
-            pw.SizedBox(height: d.gap),
-            pw.Text('التوقيع: ............................', style: st(9.5)),
-            pw.SizedBox(height: d.gap * 0.75),
-            pw.Text('التاريخ: ${values['تاريخ_الاتفاقية']}', style: st(9.5)),
+            if (sig == null) ...[
+              pw.SizedBox(height: d.gap),
+              pw.Text('التوقيع: ............................', style: st(9.5)),
+              pw.SizedBox(height: d.gap * 0.75),
+              pw.Text('التاريخ: ${snap.dateLabel}', style: st(9.5)),
+            ] else ...[
+              pw.SizedBox(height: 4),
+              pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+                pw.Text('التوقيع:', style: st(9.5)),
+                pw.SizedBox(width: 6),
+                pw.Image(pw.MemoryImage(base64Decode(sig.signaturePng)), height: 42),
+              ]),
+              pw.Text('وُقّع إلكترونياً: ${sig.signedAtLabel}', style: st(8.5, color: _muted)),
+            ],
           ]),
         ),
       );
 
-  final doc = pw.Document(title: f(template.title), author: companyName);
+  final doc = pw.Document(title: snap.title, author: snap.company);
   doc.addPage(
     pw.MultiPage(
       pageTheme: pw.PageTheme(
@@ -127,7 +150,7 @@ Future<(Uint8List, int)> _build(
         padding: const pw.EdgeInsets.only(top: 8),
         decoration: const pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: _line))),
         child: pw.Row(children: [
-          pw.Text('$companyName · عقد رقم $ref', style: st(7.5, color: _muted)),
+          pw.Text('${snap.company} · عقد رقم $ref', style: st(7.5, color: _muted)),
           pw.Spacer(),
           pw.Text('صفحة ${ctx.pageNumber} من ${ctx.pagesCount}', style: st(7.5, color: _muted)),
         ]),
@@ -139,8 +162,8 @@ Future<(Uint8List, int)> _build(
           pw.SizedBox(width: 12),
           pw.Expanded(
             child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-              pw.Text(companyName, style: st(9, color: _muted)),
-              pw.Text(f(template.title), style: st(20, b: true, color: _navy)),
+              pw.Text(snap.company, style: st(9, color: _muted)),
+              pw.Text(snap.title, style: st(20, b: true, color: _navy)),
             ]),
           ),
           pw.Container(
@@ -153,29 +176,27 @@ Future<(Uint8List, int)> _build(
           ),
         ]),
         pw.SizedBox(height: d.gap),
-        if ((template.intro ?? '').trim().isNotEmpty) ...[
-          pw.Text(f(template.intro), style: st(d.intro, height: d.line), textAlign: pw.TextAlign.justify),
+        if (snap.intro.isNotEmpty) ...[
+          pw.Text(snap.intro, style: st(d.intro, height: d.line), textAlign: pw.TextAlign.justify),
           pw.SizedBox(height: d.gap * 0.6),
         ],
-        for (var i = 0; i < template.clauses.length; i++) ...[
+        for (var i = 0; i < snap.clauses.length; i++) ...[
           pw.Padding(
             padding: pw.EdgeInsets.only(top: d.clauseGap, bottom: d.clauseGap / 2),
             child: pw.Row(children: [
               pw.Container(width: 3, height: 13, color: _orange),
               pw.SizedBox(width: 6),
               pw.Text(
-                template.clauses[i].title.trim().isEmpty
-                    ? clauseOrdinal(i)
-                    : '${clauseOrdinal(i)}: ${f(template.clauses[i].title)}',
+                snap.clauses[i].title.isEmpty ? clauseOrdinal(i) : '${clauseOrdinal(i)}: ${snap.clauses[i].title}',
                 style: st(11.5, b: true, color: _navy),
               ),
             ]),
           ),
-          pw.Text(f(template.clauses[i].body), style: st(d.body, height: d.line), textAlign: pw.TextAlign.justify),
+          pw.Text(snap.clauses[i].body, style: st(d.body, height: d.line), textAlign: pw.TextAlign.justify),
         ],
-        if ((template.closing ?? '').trim().isNotEmpty) ...[
+        if (snap.closing.isNotEmpty) ...[
           pw.SizedBox(height: d.gap * 0.7),
-          pw.Text(f(template.closing), style: st(d.body, height: d.line)),
+          pw.Text(snap.closing, style: st(d.body, height: d.line)),
         ],
         if (schedule.isNotEmpty) ...[
           pw.SizedBox(height: d.gap),
@@ -225,10 +246,31 @@ Future<(Uint8List, int)> _build(
         ],
         pw.SizedBox(height: d.gap * 1.2),
         pw.Row(children: [
-          signature('الطرف الأول', companySignatory, capacity: 'ممثلاً عن $companyName'),
+          signature('الطرف الأول', snap.signatory, sigOf('first'), capacity: 'ممثلاً عن ${snap.company}'),
           pw.SizedBox(width: 14),
-          signature('الطرف الثاني', values['اسم_المساهم']!),
+          signature('الطرف الثاني', snap.investorName, sigOf('second')),
         ]),
+        if (signatures.isNotEmpty) ...[
+          pw.SizedBox(height: d.gap),
+          pw.Container(
+            padding: const pw.EdgeInsets.all(10),
+            decoration: pw.BoxDecoration(color: _zebra, border: pw.Border.all(color: _line), borderRadius: pw.BorderRadius.circular(6)),
+            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+              pw.Text('سجل التوقيع الإلكتروني', style: st(10, b: true, color: _navy)),
+              pw.SizedBox(height: 4),
+              for (final x in signatures)
+                pw.Text(
+                  '${x.isFirst ? 'الطرف الأول' : 'الطرف الثاني'}: ${x.signerName} · ${x.signedAtLabel} · ${x.verificationLabel}'
+                  '${x.ip == null ? '' : ' · IP ${x.ip}'}',
+                  style: st(8, color: _ink),
+                ),
+              pw.SizedBox(height: 4),
+              pw.Text('بصمة العقد (SHA-256): ${snap.hash}', style: st(7, color: _muted)),
+              pw.Text('أي تعديل على نص العقد بعد التوقيع يغيّر هذه البصمة. وُقّع وفق نظام التعاملات الإلكترونية.',
+                  style: st(7.5, color: _muted)),
+            ]),
+          ),
+        ],
       ],
     ),
   );

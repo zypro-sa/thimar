@@ -41,12 +41,34 @@ class PortfolioScreen extends ConsumerWidget {
             final t = Totals(live.where((c) => c.isCounted).toList());
             final next = open.isEmpty ? null : open.first;
             final count = live.length;
+            final toSign = live.where((c) => c.isPending && c.isSentForSigning).toList();
 
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
                 AppHeader(subtitle: 'ثمار · أهلاً بك', title: inv.fullName),
                 const SizedBox(height: 16),
+                for (final c in toSign) ...[
+                  Panel(
+                    color: p.soonBg,
+                    borderColor: p.soonBg,
+                    onTap: () => context.push('/contributions/${c.id}'),
+                    child: Row(children: [
+                      Icon(Icons.draw_outlined, color: p.soonFg),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('عقد رقم ${c.contractRef} بانتظار توقيعك',
+                              style: TextStyle(fontWeight: FontWeight.w700, color: p.soonFg)),
+                          Text('مساهمة بمبلغ ${money(c.amount)} ر.س · اضغط للمراجعة والتوقيع',
+                              style: TextStyle(fontSize: 12, color: p.soonFg)),
+                        ]),
+                      ),
+                      Icon(Icons.chevron_left, color: p.soonFg),
+                    ]),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(color: p.hero, borderRadius: BorderRadius.circular(22)),
