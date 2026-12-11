@@ -118,6 +118,7 @@ class Contribution {
     this.agreementPath,
     this.approvedAt,
     this.approvalNote,
+    this.contractNo,
     this.createdAt,
   });
 
@@ -136,6 +137,12 @@ class Contribution {
 
   /// الاتفاقية الموقعة والاعتماد
   final String? agreementPath, approvalNote;
+
+  /// رقم العقد التسلسلي (2026-0001)، يُعيَّن تلقائياً عند الإنشاء
+  final String? contractNo;
+
+  /// رقم العقد، أو أول 8 أحرف من المعرّف للمساهمات القديمة
+  String get contractRef => contractNo ?? (id.length >= 8 ? id.substring(0, 8).toUpperCase() : id);
   final DateTime? approvedAt, createdAt;
   bool get isPending => status == 'pending';
 
@@ -224,6 +231,7 @@ class Contribution {
         agreementPath: m['agreement_path'] as String?,
         approvedAt: m['approved_at'] == null ? null : DateTime.parse(m['approved_at'] as String).toLocal(),
         approvalNote: m['approval_note'] as String?,
+        contractNo: m['contract_no'] as String?,
         createdAt: m['created_at'] == null ? null : DateTime.parse(m['created_at'] as String).toLocal(),
       );
 }

@@ -70,7 +70,7 @@ Future<(Uint8List, int)> _build(
 
   final values = agreementValues(contribution, investor, schedule);
   String f(String? s) => fillAgreement(s ?? '', values);
-  final ref = contribution.id.length >= 8 ? contribution.id.substring(0, 8).toUpperCase() : contribution.id;
+  final ref = contribution.contractRef;
 
   pw.TextStyle st(double size, {bool b = false, PdfColor color = _ink, double? height}) => pw.TextStyle(
       fontSize: size, fontWeight: b ? pw.FontWeight.bold : pw.FontWeight.normal, color: color, lineSpacing: height);
@@ -127,7 +127,7 @@ Future<(Uint8List, int)> _build(
         padding: const pw.EdgeInsets.only(top: 8),
         decoration: const pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: _line))),
         child: pw.Row(children: [
-          pw.Text('$companyName · مرجع $ref', style: st(7.5, color: _muted)),
+          pw.Text('$companyName · عقد رقم $ref', style: st(7.5, color: _muted)),
           pw.Spacer(),
           pw.Text('صفحة ${ctx.pageNumber} من ${ctx.pagesCount}', style: st(7.5, color: _muted)),
         ]),
@@ -147,7 +147,7 @@ Future<(Uint8List, int)> _build(
             padding: const pw.EdgeInsets.fromLTRB(10, 6, 10, 6),
             decoration: pw.BoxDecoration(color: _navySoft, borderRadius: pw.BorderRadius.circular(6)),
             child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-              pw.Text('رقم المرجع', style: st(7.5, color: _muted)),
+              pw.Text('رقم العقد', style: st(7.5, color: _muted)),
               pw.Text(ref, style: st(10, b: true)),
             ]),
           ),
@@ -239,6 +239,7 @@ Future<(Uint8List, int)> _build(
 /// مساهمة تجريبية لمعاينة القالب
 Contribution sampleContribution() => Contribution(
       id: 'SAMPLE00',
+      contractNo: '${DateTime.now().year}-0000',
       investorId: 'sample',
       investorName: 'اسم المساهم',
       amount: 100000,

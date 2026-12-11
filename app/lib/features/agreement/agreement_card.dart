@@ -41,7 +41,7 @@ class _AgreementCardState extends ConsumerState<AgreementCard> {
         investor: results[1] as Investor?,
         schedule: results[2] as List<ScheduleItem>,
       );
-      await Printing.sharePdf(bytes: bytes, filename: 'agreement-${c.id.substring(0, 8)}.pdf');
+      await Printing.sharePdf(bytes: bytes, filename: 'contract-${c.contractRef}.pdf');
     } catch (_) {
       if (mounted) showMessage(context, 'تعذّر إنشاء الاتفاقية', error: true);
     } finally {
